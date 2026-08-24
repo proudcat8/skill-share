@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="auth-page">
   <div class="auth-box">
@@ -36,7 +37,7 @@
     </form>
   </div>
 
-  <script src="../js/client-api.js"></script>
+  <script src="../js/client-api-supabase.js"></script>
   <script>
     var isSignUp = false;
     API.me(function(err, u) { if (u) location.href = 'feed.html'; });
