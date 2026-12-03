@@ -2,181 +2,340 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090B0A">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0a0a12">
   <title>Profile — Skill Swap</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%235b7cf7'/><text x='50' y='68' font-size='45' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>S</text></svg>">
+  <link rel="icon" href="../assets/favicon.png">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div id="app"></div>
+
+  <script src="../js/client-api-supabase.js"></script>
   <script src="../js/client-api.js"></script>
   <script src="../js/constants.js"></script>
   <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js"></script>
   <script src="../js/layout.js"></script>
   <script>
-    initLayout().then(function() { loadProfile(); });
+    var profileUser = null;
+    var profileReviews = { reviews: [], average: 0, count: 0 };
+    var profileSessions = [];
+
+    initLayout().then(function () {
+      loadProfile();
+    });
 
     function loadProfile() {
-      var params = new URLSearchParams(window.location.search);
-      var userId = params.get('id') || currentUser.id;
-      API.getUser(userId, function(err, profile) {
-        if (err) { document.getElementById('app-content').innerHTML = '<div class="empty-state"><p>User not found</p></div>'; return; }
-        var isOwn = profile.id === currentUser.id;
+      var id = getParam('id') || currentUser.id;
+      var content = document.getElementById('app-content');
+      content.innerHTML = '<div class="search-loading"><span class="spinner"></span> Opening this profile…</div>';
+      API.getUser(id, function (err, user) {
+        if (err || !user) {
+          content.innerHTML = renderEmptyState({
+            icon: '🌫️',
+            title: 'Profile not found',
+            text: 'This neighbour may have moved on, or the link is a little broken.',
+            action: '<a class="btn btn-primary btn-sm" href="feed.html">Back to the feed</a>'
+          });
+          return;
+        }
+        profileUser = user;
+        API.getReviews(user.id, function (revErr, data) {
+          profileReviews = data || { reviews: [], average: 0, count: 0 };
+          API.getSessions(function (sessErr, sessions) {
+            profileSessions = sessions || [];
+            renderProfile();
+          });
+        });
+      });
+    }
 
-        var teachTags = (profile.teach_skills || []).map(function(s) {
-          return '<span class="skill-tag teach">' + escapeHtml(s) + '</span>';
-        }).join('');
-        var learnTags = (profile.learn_skills || []).map(function(s) {
-          return '<span class="skill-tag learn">' + escapeHtml(s) + '</span>';
-        }).join('');
+    function renderProfile() {
+      var user = profileUser;
+      var isOwn = String(user.id) === String(currentUser.id);
+      var teach = user.teach_skills || [];
+      var learn = user.learn_skills || [];
+      var posts = user.posts || [];
+      var average = profileReviews.average || 0;
+      var ratingText = profileReviews.count ? average.toFixed(1) : 'New';
+      var taught = profileSessions.filter(function (s) {
+        return s.status === 'accepted' && String(s.organizer_id) === String(currentUser.id);
+      }).length;
+      var learned = profileSessions.filter(function (s) {
+        return s.status === 'accepted' && String(s.participant_id) === String(currentUser.id);
+      }).length;
+      var swaps = profileSessions.filter(function (s) { return s.status === 'accepted'; }).length;
 
-        var posts = (profile.posts || []).map(function(p) {
-          var cat = getCategoryInfo(p.category);
-          var badge = p.type === 'teach' ? '<span class="post-badge teach">&#127891; Teaching</span>' : '<span class="post-badge learn">&#128218; Learning</span>';
-          var deleteBtn = p.author_id === currentUser.id
-            ? '<button class="post-action" style="margin-left:auto" onclick="deletePost(' + p.id + ',this)" aria-label="Delete post"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>'
-            : '';
-          return '<div class="post-card anim visible">' +
-            '<div class="post-header">' +
-              '<div class="avatar">' + getInitials(p.author_name) + '</div>' +
-              '<div style="flex:1;min-width:0"><div class="post-author">' + escapeHtml(p.author_name) + '</div><div class="post-time">' + timeAgo(p.created_at) + '</div></div>' +
-              badge +
+      var actions = isOwn
+        ? '<button class="btn btn-primary btn-sm" type="button" id="edit-profile">' + svgIcon('edit') + ' Edit profile</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="share-profile">' + svgIcon('copy') + ' Share</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-speak-toggle data-speak-page>' + svgIcon('speaker') + ' Listen</button>'
+        : '<button class="btn btn-primary btn-sm" type="button" id="message-user">' + svgIcon('message') + ' Message</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="schedule-user">' + svgIcon('calendar') + ' Plan a swap</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="review-user">' + svgIcon('star') + ' Review</button>';
+
+      var teachTags = teach.length
+        ? teach.map(function (s) { return '<span class="skill-tag teach">🎓 ' + escapeHtml(s) + '</span>'; }).join('')
+        : '<span class="profile-empty-line">No teaching skills listed yet.</span>';
+      var learnTags = learn.length
+        ? learn.map(function (s) { return '<span class="skill-tag learn">📚 ' + escapeHtml(s) + '</span>'; }).join('')
+        : '<span class="profile-empty-line">No learning wishes listed yet.</span>';
+
+      var reviewsHTML = profileReviews.reviews.length
+        ? profileReviews.reviews.map(function (r) {
+            return '<article class="review-card">' +
+              '<div class="review-head">' + avatarHTML(r.reviewer_name, r.reviewer_avatar, 'avatar-xs') +
+                '<strong>' + escapeHtml(r.reviewer_name) + '</strong>' + renderStars(r.rating) +
+              '</div>' +
+              (r.comment ? '<p class="review-text">' + escapeHtml(r.comment) + '</p>' : '<p class="review-text" style="color:var(--muted)">A quiet five-star thank-you.</p>') +
+              '<p class="review-time">' + timeAgo(r.created_at) + '</p>' +
+            '</article>';
+          }).join('')
+        : '<p class="profile-empty-line">No reviews yet. Trust grows one kind swap at a time.</p>';
+
+      var postsHTML = posts.length
+        ? '<div id="profile-posts">' + posts.map(function (p) { return renderPostCard(p); }).join('') + '</div>'
+        : renderEmptyState({
+            icon: '🌱',
+            title: 'Nothing shared yet',
+            text: isOwn ? 'Your first post can be small. One recipe, one chord, one repair.' : 'This neighbour is still finding the words. Check back soon.',
+            action: isOwn ? '<a class="btn btn-primary btn-sm" href="feed.html">Share a skill</a>' : ''
+          });
+
+      var rail = isOwn
+        ? '<section class="wallet-card">' +
+            '<h3>Your skill wallet</h3>' +
+            '<p>A quiet record of the time you have given and received.</p>' +
+            '<div class="wallet-big"><strong>' + (12 + taught * 8 + learned * 4) + '</strong><span>credits</span></div>' +
+            '<div class="wallet-stats">' +
+              '<div class="wallet-stat"><div class="wallet-number">' + swaps + '</div><div class="wallet-label">Swaps</div></div>' +
+              '<div class="wallet-stat"><div class="wallet-number">' + profileReviews.count + '</div><div class="wallet-label">Reviews</div></div>' +
+              '<div class="wallet-stat"><div class="wallet-number">' + (teach.length + learn.length) + '</div><div class="wallet-label">Skills</div></div>' +
             '</div>' +
-            '<div class="post-body">' + escapeHtml(p.body) + '</div>' +
-            '<div class="post-skill-tag">' + cat.icon + ' ' + escapeHtml(p.skill_tag) + '</div>' +
-            '<div class="post-actions">' +
-              '<button class="post-action' + (p.liked ? ' liked' : '') + '">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>' +
-                '<span>' + p.like_count + '</span>' +
-              '</button>' +
-              '<button class="post-action">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
-                '<span>' + p.comments_count + '</span>' +
-              '</button>' +
-              deleteBtn +
+            '<p class="hint-text" style="margin-top:12px">Credits are a thank-you for showing up — never a price.</p>' +
+          '</section>' +
+          '<section class="rail-card">' +
+            '<div class="rail-head"><span class="rail-title">Your reputation</span><button class="rail-link" type="button" onclick="openHelpModal()">How?</button></div>' +
+            '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">' +
+              (profileReviews.count ? renderStars(average, 'lg') : '<span class="profile-empty-line">No stars yet</span>') +
+              '<strong style="font-family:var(--font-display);font-size:25px;color:var(--gold-2)">' + ratingText + '</strong>' +
             '</div>' +
-          '</div>';
-        }).join('');
+            '<p class="hint-text">' + (profileReviews.count ? pluralize(profileReviews.count, 'person has', 'people have') + ' left a review.' : 'Complete a swap and invite your partner to leave a review.') + '</p>' +
+          '</section>'
+        : '<section class="rail-card">' +
+            '<div class="rail-head"><span class="rail-title">At a glance</span></div>' +
+            '<div class="wallet-stats">' +
+              '<div class="wallet-stat"><div class="wallet-number">' + teach.length + '</div><div class="wallet-label">Teaches</div></div>' +
+              '<div class="wallet-stat"><div class="wallet-number">' + learn.length + '</div><div class="wallet-label">Learning</div></div>' +
+              '<div class="wallet-stat"><div class="wallet-number">' + profileReviews.count + '</div><div class="wallet-label">Reviews</div></div>' +
+            '</div>' +
+            '<p class="hint-text" style="margin-top:12px">' + escapeHtml(joinedLabel(user.created_at)) + '</p>' +
+          '</section>' +
+          '<section class="rail-card challenge-card">' +
+            '<div class="challenge-icon">🤝</div>' +
+            '<h3>Make a fair swap</h3>' +
+            '<p>Find the overlap: something they want to learn, something you can teach.</p>' +
+            '<button class="btn btn-primary btn-sm" type="button" id="rail-schedule">Plan a session</button>' +
+          '</section>';
 
-        var actions = isOwn
-          ? '<button class="btn btn-ghost btn-sm" onclick="showEditModal()">Edit Profile</button>'
-          : '<button class="btn btn-primary btn-sm" onclick="messageUser(' + profile.id + ')">Message</button><button class="btn btn-ghost btn-sm" onclick="scheduleUser(' + profile.id + ',\'' + escapeHtml(profile.username) + '\')">Schedule</button>';
-
-        document.getElementById('app-content').innerHTML =
-          '<div class="profile-container">' +
-            '<div class="profile-card anim visible">' +
-              '<div class="profile-top">' +
-                '<div class="profile-avatar">' + getInitials(profile.username) + '</div>' +
-                '<div>' +
-                  '<div class="profile-name">' + escapeHtml(profile.username) + '</div>' +
-                  '<div class="profile-bio">' + escapeHtml(profile.bio || 'No bio yet') + '</div>' +
+      document.getElementById('app-content').innerHTML =
+        '<div class="profile-layout">' +
+          '<div class="profile-main">' +
+            '<section class="profile-hero anim visible">' +
+              '<div class="profile-cover" aria-hidden="true"></div>' +
+              '<div class="profile-hero-inner">' +
+                '<div class="profile-avatar-row">' +
+                  avatarHTML(user.username, user.avatar_url, 'avatar-xl profile-avatar-xl') +
                   '<div class="profile-actions">' + actions + '</div>' +
                 '</div>' +
+                '<div class="profile-info">' +
+                  '<h1>' + escapeHtml(user.username) + '</h1>' +
+                  '<p class="profile-joined">' + escapeHtml(joinedLabel(user.created_at)) + '</p>' +
+                  '<p class="profile-bio">' + escapeHtml(user.bio || (isOwn ? 'Add a few words about what you love to teach and learn.' : 'This neighbour has not written a bio yet.')) + '</p>' +
+                  '<div class="profile-tags">' +
+                    '<span class="chip">🎓 Teaches ' + teach.length + '</span>' +
+                    '<span class="chip">📚 Learning ' + learn.length + '</span>' +
+                    (profileReviews.count ? '<span class="chip">⭐ ' + ratingText + ' from ' + profileReviews.count + ' reviews</span>' : '') +
+                  '</div>' +
+                '</div>' +
               '</div>' +
-            '</div>' +
-            '<div class="skills-box anim visible">' +
-              '<h3 class="teach">&#127891; Skills I Teach</h3>' +
-              '<div class="skill-tags">' + (teachTags || '<span style="color:var(--text-tertiary);font-size:13px">None yet</span>') + '</div>' +
-            '</div>' +
-            '<div class="skills-box anim visible">' +
-              '<h3 class="learn">&#128218; Skills I Want to Learn</h3>' +
-              '<div class="skill-tags">' + (learnTags || '<span style="color:var(--text-tertiary);font-size:13px">None yet</span>') + '</div>' +
-            '</div>' +
-            '<h3 style="margin-bottom:var(--sp-4)">Posts</h3>' +
-            (posts || '<div class="empty-state anim visible"><p>No posts yet</p></div>') +
-          '</div>';
+              '<div class="profile-stats">' +
+                '<div class="profile-stat"><strong>' + posts.length + '</strong><span>Posts</span></div>' +
+                '<div class="profile-stat"><strong>' + ratingText + '</strong><span>Rating</span></div>' +
+                '<div class="profile-stat"><strong>' + (teach.length + learn.length) + '</strong><span>Skills</span></div>' +
+              '</div>' +
+            '</section>' +
 
-        initScrollAnimations();
-      });
-    }
-
-    function showEditModal() {
-      var overlay = document.createElement('div');
-      overlay.className = 'modal-overlay open';
-      overlay.innerHTML =
-        '<div class="modal">' +
-          '<div class="modal-header"><h2>Edit Profile</h2><button class="modal-close" onclick="this.closest(\'.modal-overlay\').remove()">&times;</button></div>' +
-          '<form onsubmit="saveProfile(event)">' +
-            '<div class="form-group"><label>Bio</label><textarea class="textarea" id="edit-bio" rows="3" placeholder="Tell people about yourself">' + (currentUser.bio || '') + '</textarea></div>' +
-            '<div class="form-group"><label>Skills I Teach (comma separated)</label><input class="input" id="edit-teach" value="' + (currentUser.teach_skills || []).join(', ') + '" placeholder="e.g. Web Development, Python"></div>' +
-            '<div class="form-group"><label>Skills I Want to Learn (comma separated)</label><input class="input" id="edit-learn" value="' + (currentUser.learn_skills || []).join(', ') + '" placeholder="e.g. Pasta Making, Guitar"></div>' +
-            '<button type="submit" class="btn btn-primary" style="width:100%">Save Changes</button>' +
-          '</form>' +
+            '<section class="profile-section anim visible">' +
+              '<div class="profile-section-head"><h2>' + (isOwn ? 'Skills you teach' : 'Skills they teach') + '</h2>' + (isOwn ? '<button class="btn-text" type="button" id="edit-skills">Edit</button>' : '') + '</div>' +
+              '<div class="skill-tags">' + teachTags + '</div>' +
+            '</section>' +
+            '<section class="profile-section anim visible">' +
+              '<div class="profile-section-head"><h2>' + (isOwn ? 'Skills you want to learn' : 'Skills they want to learn') + '</h2></div>' +
+              '<div class="skill-tags">' + learnTags + '</div>' +
+            '</section>' +
+            '<section class="profile-section anim visible">' +
+              '<div class="profile-section-head"><h2>Kind words</h2>' +
+                (profileReviews.count ? renderStars(average) : '') +
+                (!isOwn ? '<button class="btn-text" type="button" id="review-inline">Leave a review</button>' : '') +
+              '</div>' +
+              '<div class="reviews-list">' + reviewsHTML + '</div>' +
+            '</section>' +
+            '<section class="profile-section anim visible">' +
+              '<div class="profile-section-head"><h2>Shared moments</h2><span class="profile-empty-line">' + posts.length + ' posts</span></div>' +
+              postsHTML +
+            '</section>' +
+          '</div>' +
+          '<aside class="profile-rail">' + rail + '</aside>' +
         '</div>';
-      document.body.appendChild(overlay);
+
+      wireProfileActions(isOwn);
+      initPostInteractions(document.getElementById('profile-posts'));
+      wireVoiceInputs(document.getElementById('app-content'));
+      initScrollAnimations();
     }
 
-    function saveProfile(e) {
-      e.preventDefault();
-      var bio = document.getElementById('edit-bio').value.trim();
-      var teach_skills = document.getElementById('edit-teach').value.split(',').map(function(s){return s.trim()}).filter(Boolean);
-      var learn_skills = document.getElementById('edit-learn').value.split(',').map(function(s){return s.trim()}).filter(Boolean);
-      API.updateUser(currentUser.id, { bio: bio, teach_skills: teach_skills, learn_skills: learn_skills }, function(err, user) {
-        if (err) { showToast('Error saving', 'error'); return; }
-        document.querySelector('.modal-overlay').remove();
-        showToast('Profile updated!', 'success');
-        loadProfile();
+    function wireProfileActions(isOwn) {
+      var edit = document.getElementById('edit-profile');
+      if (edit) edit.addEventListener('click', openEditProfile);
+      var editSkills = document.getElementById('edit-skills');
+      if (editSkills) editSkills.addEventListener('click', openEditProfile);
+      var share = document.getElementById('share-profile');
+      if (share) share.addEventListener('click', function () { copyText(window.location.href, 'Profile link copied.'); });
+
+      var message = document.getElementById('message-user');
+      if (message) message.addEventListener('click', function () {
+        message.disabled = true;
+        API.createConversation(profileUser.id, function (err, result) {
+          message.disabled = false;
+          if (err) { showToast(err.error || 'Could not start a conversation.', 'error'); return; }
+          window.location.href = 'messages.html?conv=' + encodeURIComponent(result.id);
+        });
+      });
+
+      var schedule = document.getElementById('schedule-user');
+      if (schedule) schedule.addEventListener('click', function () {
+        openScheduleModal({
+          userId: profileUser.id,
+          username: profileUser.username,
+          avatar: profileUser.avatar_url,
+          onCreated: function () { loadProfile(); }
+        });
+      });
+      var railSchedule = document.getElementById('rail-schedule');
+      if (railSchedule) railSchedule.addEventListener('click', function () {
+        openScheduleModal({
+          userId: profileUser.id,
+          username: profileUser.username,
+          avatar: profileUser.avatar_url,
+          onCreated: function () { loadProfile(); }
+        });
+      });
+
+      var review = document.getElementById('review-user');
+      var reviewInline = document.getElementById('review-inline');
+      var openReview = function () {
+        openReviewModal(profileUser.id, profileUser.username, function () { loadProfile(); });
+      };
+      if (review) review.addEventListener('click', openReview);
+      if (reviewInline) reviewInline.addEventListener('click', openReview);
+
+      var posts = document.getElementById('profile-posts');
+      if (posts) posts.addEventListener('post-deleted', function () {
+        setTimeout(function () {
+          if (!posts.querySelector('.post-card')) loadProfile();
+        }, 260);
       });
     }
 
-    function deletePost(postId, btn) {
-      if (!confirm('Delete this post?')) return;
-      API.deletePost(postId, function(err, result) {
-        if (err) { showToast('Error deleting', 'error'); return; }
-        var card = btn.closest('.post-card');
-        card.style.transition = 'opacity 0.2s, transform 0.2s';
-        card.style.transform = 'translateY(-8px)';
-        card.style.opacity = '0';
-        setTimeout(function() { card.remove(); }, 200);
-        showToast('Post deleted', 'success');
-      });
-    }
+    function openEditProfile() {
+      var avatarValue = currentUser.avatar_url || '';
+      var avatarChoices = AVATAR_EMOJIS.map(function (emoji) {
+        return '<button class="avatar-choice' + (avatarValue === emoji ? ' active' : '') + '" type="button" data-avatar="' + escapeAttr(emoji) + '" aria-label="Use ' + escapeAttr(emoji) + ' avatar">' + emoji + '</button>';
+      }).join('');
 
-    function messageUser(userId) {
-      API.createConversation(userId, function(err, result) {
-        if (err) { showToast('Error', 'error'); return; }
-        location.href = 'messages.html';
-      });
-    }
-
-    function scheduleUser(userId, username) {
-      var overlay = document.createElement('div');
-      overlay.className = 'modal-overlay open';
-      overlay.innerHTML =
-        '<div class="modal">' +
-          '<div class="modal-header"><h2>Schedule with ' + escapeHtml(username) + '</h2><button class="modal-close" onclick="this.closest(\'.modal-overlay\').remove()">&times;</button></div>' +
-          '<form onsubmit="submitSchedule(event,' + userId + ')">' +
-            '<div class="form-group"><label>Skill</label><input class="input" id="sched-skill" placeholder="e.g. Pasta Making" required></div>' +
-            '<div class="form-group"><label>Description (optional)</label><textarea class="textarea" id="sched-desc" rows="2" placeholder="What you\'ll cover..."></textarea></div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)">' +
-              '<div class="form-group"><label>Date & Time</label><input class="input" id="sched-date" type="datetime-local" required></div>' +
-              '<div class="form-group"><label>Duration (min)</label><input class="input" id="sched-dur" type="number" value="60" min="15" max="480"></div>' +
+      var overlay = openModal(
+        '<div class="modal-heading"><span class="eyebrow">' + svgIcon('edit') + ' Make it yours</span><h2>Edit your profile</h2><p>The small details that help a stranger feel safe saying hello.</p></div>' +
+        '<form id="edit-profile-form">' +
+          '<div class="form-group"><label>Choose a face</label>' +
+            '<div class="avatar-picker" id="avatar-picker">' + avatarChoices + '</div>' +
+            '<button class="btn-text" type="button" id="clear-avatar" style="margin-top:7px">Use my initials instead</button>' +
+          '</div>' +
+          '<div class="form-group"><label for="edit-bio">' + svgIcon('edit') + ' A little about you</label>' +
+            '<div class="input-with-action" style="display:block">' +
+              '<textarea class="textarea" id="edit-bio" rows="3" placeholder="What do you love to teach? What are you curious about?">' + escapeHtml(currentUser.bio || '') + '</textarea>' +
             '</div>' +
-            '<button type="submit" class="btn btn-primary" style="width:100%">Create Session</button>' +
-          '</form>' +
-        '</div>';
-      document.body.appendChild(overlay);
+            '<button class="btn-text" type="button" data-voice-for="edit-bio" style="margin-top:5px">' + svgIcon('mic') + ' Speak instead</button>' +
+          '</div>' +
+          '<div class="form-group"><label for="edit-teach">' + svgIcon('award') + ' Skills you can teach</label>' +
+            '<input class="input" id="edit-teach" value="' + escapeAttr((currentUser.teach_skills || []).join(', ')) + '" placeholder="e.g. UI design, Home cooking, Guitar">' +
+            '<p class="hint-text" style="margin-top:5px">Separate skills with commas.</p>' +
+          '</div>' +
+          '<div class="form-group"><label for="edit-learn">' + svgIcon('leaf') + ' Skills you want to learn</label>' +
+            '<input class="input" id="edit-learn" value="' + escapeAttr((currentUser.learn_skills || []).join(', ')) + '" placeholder="e.g. Spanish, Bread baking, Yoga">' +
+          '</div>' +
+          '<div class="modal-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button>' +
+          '<button class="btn btn-primary" type="submit" id="save-profile">' + svgIcon('check') + ' Save changes</button></div>' +
+        '</form>', { className: 'modal-form' }
+      );
+
+      overlay.querySelector('[data-cancel]').addEventListener('click', closeModal);
+      wireVoiceInputs(overlay);
+      overlay.querySelectorAll('[data-avatar]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          avatarValue = btn.getAttribute('data-avatar');
+          overlay.querySelectorAll('[data-avatar]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        });
+      });
+      overlay.querySelector('#clear-avatar').addEventListener('click', function () {
+        avatarValue = '';
+        overlay.querySelectorAll('[data-avatar]').forEach(function (b) { b.classList.remove('active'); });
+      });
+
+      overlay.querySelector('#edit-profile-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var save = overlay.querySelector('#save-profile');
+        var data = {
+          bio: overlay.querySelector('#edit-bio').value.trim(),
+          teach_skills: splitSkills(overlay.querySelector('#edit-teach').value),
+          learn_skills: splitSkills(overlay.querySelector('#edit-learn').value),
+          avatar_url: avatarValue
+        };
+        save.disabled = true;
+        save.innerHTML = '<span class="spinner spinner-sm"></span> Saving…';
+        API.updateUser(currentUser.id, data, function (err, updated) {
+          save.disabled = false;
+          save.innerHTML = svgIcon('check') + ' Save changes';
+          if (err) { showToast(err.error || 'Could not save your profile.', 'error'); return; }
+          Object.assign(currentUser, updated || data);
+          closeModal();
+          showToast('Your profile is updated.', 'success');
+          refreshShellUser();
+          loadProfile();
+        });
+      });
     }
 
-    function submitSchedule(e, userId) {
-      e.preventDefault();
-      var skill_tag = document.getElementById('sched-skill').value.trim();
-      var description = document.getElementById('sched-desc').value.trim();
-      var scheduled_at = document.getElementById('sched-date').value;
-      var duration = parseInt(document.getElementById('sched-dur').value);
-      if (!skill_tag || !scheduled_at) { showToast('Fill in all fields', 'error'); return; }
-      API.createSession(userId, skill_tag, description, scheduled_at, duration, function(err, result) {
-        if (err) { showToast(err.error || 'Error', 'error'); return; }
-        document.querySelector('.modal-overlay').remove();
-        showToast('Session created!', 'success');
-      });
+    function splitSkills(value) {
+      return String(value || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 12);
+    }
+
+    function refreshShellUser() {
+      var side = document.querySelector('.side-user');
+      if (side) {
+        side.innerHTML = avatarHTML(currentUser.username, currentUser.avatar_url, 'avatar-md') +
+          '<span class="side-user-copy"><strong>' + escapeHtml(currentUser.username) + '</strong><small>' + (API.isDemo ? 'Demo explorer' : 'View your profile') + '</small></span>';
+      }
+      var top = document.querySelector('.topbar-avatar');
+      if (top) top.innerHTML = avatarHTML(currentUser.username, currentUser.avatar_url, 'avatar-sm');
     }
   </script>
 </body>

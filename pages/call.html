@@ -2,64 +2,180 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090B0A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0a0a12">
-  <title>Video Call — Skill Swap</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%235b7cf7'/><text x='50' y='68' font-size='45' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>S</text></svg>">
+  <title>Video call — Skill Swap</title>
+  <link rel="icon" href="../assets/favicon.png">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body>
+<body class="call-page">
   <div id="app"></div>
+
+  <script src="../js/client-api-supabase.js"></script>
+  <script src="../js/client-api.js"></script>
+  <script src="../js/constants.js"></script>
   <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js"></script>
   <script src="../js/layout.js"></script>
   <script>
-    initLayout().then(function(user) {
-      var params = new URLSearchParams(window.location.search);
-      var room = params.get('room');
-      if (room) {
-        document.getElementById('app').innerHTML =
-          '<div class="main-content">' +
-            '<div class="topbar">' +
-              '<button class="mobile-toggle" onclick="history.back()" style="display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
-              '<div style="font-weight:600">Video Call</div>' +
-            '</div>' +
-            '<div class="page-content" style="padding:0;height:calc(100vh - 52px);padding-bottom:env(safe-area-inset-bottom)">' +
-              '<iframe src="https://meet.jit.si/' + room + '" style="width:100%;height:100%;border:none" allow="camera;microphone;fullscreen;display-capture" allowfullscreen></iframe>' +
-            '</div>' +
-          '</div>';
-      } else {
-        document.getElementById('app').innerHTML =
-          '<div class="main-content">' +
-            '<div class="topbar">' +
-              '<button class="mobile-toggle" onclick="history.back()" style="display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="15 18 9 12 15 6"/></svg></button>' +
-              '<div style="font-weight:600">Start a Call</div>' +
-            '</div>' +
-            '<div class="page-content" style="display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 56px)">' +
-              '<div class="call-lobby">' +
-                '<div class="call-preview">' +
-                  '<div class="call-placeholder">' +
-                    '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>' +
-                    '<p>Start a video call with anyone</p>' +
-                  '</div>' +
-                '</div>' +
-                '<button class="btn btn-primary btn-lg" onclick="startCall()" style="width:100%">&#128249; Start Video Call</button>' +
-                '<button class="btn btn-ghost" onclick="history.back()" style="width:100%;margin-top:var(--sp-2)">Back</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-      }
+    var roomParam = getParam('room');
+    var stream = null;
+    var camOn = true;
+    var micOn = true;
+
+    initLayout({ bare: true }).then(function () {
+      if (roomParam) renderRoom();
+      else renderLobby();
     });
 
-    function startCall() {
-      var room = 'skillswap-' + currentUser.id + '-' + Date.now();
-      location.href = 'call.html?room=' + room;
+    function safeRoom(value) {
+      return String(value || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     }
+
+    function callHeader(label, sub) {
+      return '<header class="call-topbar">' +
+        '<a class="brand" href="feed.html" aria-label="Back to Skill Swap">' +
+          '<img class="brand-mark" src="../assets/logo-mark.png" alt="">' +
+          '<span class="brand-word">Skill<span>Swap</span></span>' +
+        '</a>' +
+        '<div class="call-topbar-copy"><strong>' + escapeHtml(label) + '</strong><small>' + escapeHtml(sub) + '</small></div>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-speak-toggle data-speak-text="' + escapeAttr(label + '. ' + sub + ' Tap leave when you are finished.') + '">' + svgIcon('speaker') + ' Listen</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" onclick="leaveCall()">' + svgIcon('arrowLeft') + ' Leave</button>' +
+      '</header>';
+    }
+
+    function renderRoom() {
+      var room = safeRoom(roomParam);
+      if (!room) { renderLobby(); return; }
+      var invite = window.location.href;
+      document.getElementById('app').innerHTML =
+        '<div class="call-shell">' +
+          callHeader('Video swap', 'A private room for two. Be kind; be curious.') +
+          '<iframe class="call-frame" src="https://meet.jit.si/' + encodeURIComponent(room) + '#userInfo.displayName=%22' + encodeURIComponent(currentUser.username) + '%22" allow="camera; microphone; fullscreen; display-capture; autoplay" allowfullscreen></iframe>' +
+          '<div class="call-room-bar">' +
+            '<span class="call-room-name">' + svgIcon('video') + ' Room ' + escapeHtml(room) + '</span>' +
+            '<button class="btn btn-ghost btn-sm" type="button" id="copy-invite">' + svgIcon('copy') + ' Copy invite link</button>' +
+            '<button class="btn btn-primary btn-sm" type="button" id="call-done">' + svgIcon('check') + ' I am finished</button>' +
+          '</div>' +
+        '</div>';
+
+      document.getElementById('copy-invite').addEventListener('click', function () {
+        copyText(invite, 'Invite link copied. Send it to your swap partner.');
+      });
+      document.getElementById('call-done').addEventListener('click', function () {
+        confirmAction({
+          title: 'Finish the call?',
+          message: 'The room stays available if your partner is still inside. You can rejoin from your session or chat.',
+          confirmLabel: 'Leave call',
+          icon: '🕊️',
+          onConfirm: function () { window.location.href = 'schedule.html'; }
+        });
+      });
+    }
+
+    function renderLobby() {
+      var preview = '<div class="call-placeholder">' + svgIcon('video') + '<p>Your camera preview will appear here.</p></div>';
+      document.getElementById('app').innerHTML =
+        '<div class="call-shell">' +
+          callHeader('Start a video call', 'No downloads. No accounts. Just a room for two.') +
+          '<div class="call-lobby">' +
+            '<div class="call-lobby-card anim visible">' +
+              '<span class="eyebrow">A face-to-face swap</span>' +
+              '<h1>Bring the skill <em>to life.</em></h1>' +
+              '<p>See each other, point the camera at your hands, and learn by watching. A private Jitsi room opens in this page.</p>' +
+              '<div class="call-preview" id="call-preview">' + preview + '</div>' +
+              '<div class="call-controls" role="group" aria-label="Camera and microphone">' +
+                '<button class="call-control active" type="button" id="toggle-mic" aria-pressed="true">' + svgIcon('mic') + ' <span>Mic on</span></button>' +
+                '<button class="call-control active" type="button" id="toggle-cam" aria-pressed="true">' + svgIcon('video') + ' <span>Camera on</span></button>' +
+              '</div>' +
+              '<div class="call-actions">' +
+                '<button class="btn btn-primary btn-lg" type="button" id="start-call">' + svgIcon('video') + ' Start video call</button>' +
+                '<button class="btn btn-ghost" type="button" id="copy-lobby-link">' + svgIcon('copy') + ' Copy a room link instead</button>' +
+                '<a class="btn btn-ghost" href="schedule.html">' + svgIcon('calendar') + ' Back to sessions</a>' +
+              '</div>' +
+              '<p class="call-permission-note">Your browser will ask for camera and microphone access. Nothing is recorded, and the room is not listed anywhere. You can join with the camera off.</p>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      initPreview();
+      document.getElementById('start-call').addEventListener('click', function () {
+        var room = 'skillswap-' + safeRoom(currentUser.username || 'member') + '-' + Date.now().toString(36);
+        window.location.href = 'call.html?room=' + encodeURIComponent(room);
+      });
+      document.getElementById('copy-lobby-link').addEventListener('click', function () {
+        var room = 'skillswap-' + safeRoom(currentUser.username || 'member') + '-' + Date.now().toString(36);
+        var link = new URL('call.html?room=' + encodeURIComponent(room), window.location.href).href;
+        copyText(link, 'Room link copied. Send it to the person you want to meet.');
+      });
+    }
+
+    function initPreview() {
+      var preview = document.getElementById('call-preview');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        preview.innerHTML = '<div class="call-placeholder">' + svgIcon('video') + '<p>This browser cannot show a preview. You can still start the call.</p></div>';
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(function (media) {
+        stream = media;
+        preview.innerHTML = '<video autoplay playsinline muted aria-label="Your camera preview"></video>';
+        var video = preview.querySelector('video');
+        video.srcObject = stream;
+        syncControls();
+      }).catch(function () {
+        preview.innerHTML = '<div class="call-placeholder">' + svgIcon('video') + '<p>Camera not available. You can still start the call and join with your camera off.</p></div>';
+        camOn = false;
+        micOn = false;
+        syncControls();
+      });
+
+      document.getElementById('toggle-mic').addEventListener('click', function () {
+        micOn = !micOn;
+        if (stream) stream.getAudioTracks().forEach(function (t) { t.enabled = micOn; });
+        syncControls();
+      });
+      document.getElementById('toggle-cam').addEventListener('click', function () {
+        camOn = !camOn;
+        if (stream) stream.getVideoTracks().forEach(function (t) { t.enabled = camOn; });
+        syncControls();
+      });
+    }
+
+    function syncControls() {
+      var mic = document.getElementById('toggle-mic');
+      var cam = document.getElementById('toggle-cam');
+      if (mic) {
+        mic.classList.toggle('active', micOn);
+        mic.setAttribute('aria-pressed', micOn ? 'true' : 'false');
+        mic.innerHTML = svgIcon(micOn ? 'mic' : 'micOff') + ' <span>' + (micOn ? 'Mic on' : 'Mic off') + '</span>';
+      }
+      if (cam) {
+        cam.classList.toggle('active', camOn);
+        cam.setAttribute('aria-pressed', camOn ? 'true' : 'false');
+        cam.innerHTML = svgIcon(camOn ? 'video' : 'videoOff') + ' <span>' + (camOn ? 'Camera on' : 'Camera off') + '</span>';
+      }
+    }
+
+    function leaveCall() {
+      if (stream) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+      }
+      if (document.referrer && document.referrer.indexOf(window.location.host) !== -1) history.back();
+      else window.location.href = 'feed.html';
+    }
+
+    window.addEventListener('pagehide', function () {
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    });
   </script>
 </body>
 </html>

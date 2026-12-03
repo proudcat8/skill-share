@@ -2,71 +2,191 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090B0A">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0a0a12">
-  <title>Sign In — Skill Swap</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%235b7cf7'/><text x='50' y='68' font-size='45' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>S</text></svg>">
+  <title>Sign in — Skill Swap</title>
+  <link rel="icon" href="../assets/favicon.png">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="auth-page">
-  <div class="auth-box">
-    <div class="logo"><img src="../logo/logo.jpeg" alt="SkillSwap" class="logo-img"><span class="logo-text">Skill<span>Swap</span></span></div>
-    <p class="subtitle" id="auth-subtitle">Welcome back! Sign in to continue</p>
-    <div class="error-msg" id="auth-error"></div>
-    <div class="auth-tabs">
-      <button class="auth-tab active" data-tab="signin" onclick="switchTab('signin')">Sign In</button>
-      <button class="auth-tab" data-tab="signup" onclick="switchTab('signup')">Sign Up</button>
+  <section class="auth-visual" aria-label="Skill Swap">
+    <img src="../assets/image32.webp" alt="Two people meeting warmly and shaking hands" width="900" height="900">
+    <div class="auth-visual-content">
+      <a class="brand" href="../index.html" aria-label="Skill Swap home">
+        <img class="brand-mark" src="../assets/logo-mark-ivory.png" alt="">
+        <span class="brand-word">Skill<span>Swap</span></span>
+      </a>
+      <h2>Some things are<br><em>better taught</em><br>by a person.</h2>
+      <p>Bring the skill you already have. Leave with one you have always wanted. No money, no followers, no performance.</p>
+      <blockquote class="auth-visual-quote">
+        “I came for the pasta. I stayed for the friendship.”
+        <span>Maria · Bologna</span>
+      </blockquote>
     </div>
-    <form onsubmit="handleAuth(event)">
-      <div class="form-group">
-        <label for="auth-username">Username</label>
-        <input type="text" class="input" id="auth-username" placeholder="e.g. aditya" maxlength="20" required>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-box">
+      <a class="auth-logo" href="../index.html" aria-label="Skill Swap home">
+        <img src="../assets/logo-mark.png" alt="">
+        <span class="brand">Skill<span style="color:var(--gold);font-style:italic">Swap</span></span>
+      </a>
+      <p class="auth-kicker">Learn. Teach. Belong.</p>
+      <h1 style="font-size:clamp(30px,4vw,38px);margin-bottom:8px">Welcome in.</h1>
+      <p class="auth-subtitle" id="auth-subtitle">Sign in to return to your swaps, or make a new account in a few seconds.</p>
+
+      <div class="auth-tabs" role="tablist" aria-label="Sign in or create an account">
+        <button class="auth-tab active" type="button" data-tab="signin" role="tab" aria-selected="true">Sign in</button>
+        <button class="auth-tab" type="button" data-tab="signup" role="tab" aria-selected="false">Create account</button>
       </div>
-      <div class="form-group">
-        <label for="auth-password">Password</label>
-        <input type="password" class="input" id="auth-password" placeholder="At least 4 characters" required>
+
+      <div class="form-error" id="auth-error" role="alert"></div>
+
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="form-group">
+          <label for="auth-username">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1.5A5.5 5.5 0 0 1 9.5 14h5A5.5 5.5 0 0 1 20 19.5V21"/></svg>
+            Username
+          </label>
+          <div class="input-with-action">
+            <input class="input" id="auth-username" name="username" type="text" placeholder="e.g. aaditya" autocomplete="username" maxlength="20" required>
+            <button class="icon-btn" type="button" id="username-mic" aria-label="Speak your username">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3M9 21h6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="auth-password">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            Password
+          </label>
+          <div class="input-with-action">
+            <input class="input" id="auth-password" name="password" type="password" placeholder="At least 6 characters" autocomplete="current-password" minlength="6" required>
+            <button class="password-toggle icon-btn" type="button" id="password-toggle" aria-label="Show password" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>
+            </button>
+          </div>
+          <p class="hint-text" id="password-hint" style="margin-top:6px;display:none">Use at least 6 characters. A short sentence works beautifully.</p>
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" type="submit" id="auth-submit">Sign in</button>
+      </form>
+
+      <div class="auth-listen">
+        <span>Prefer to listen?</span>
+        <button type="button" id="auth-listen-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          Hear how it works
+        </button>
       </div>
-      <button type="submit" class="btn btn-primary" style="width:100%" id="auth-submit">Sign In</button>
-    </form>
-  </div>
+
+      <div class="auth-demo">
+        <span class="demo-icon" aria-hidden="true">✨</span>
+        <span>Just looking? Wander through a seeded demo world — no account needed.</span>
+        <button type="button" onclick="API.startDemo()">Enter demo</button>
+      </div>
+
+      <p class="auth-footer">
+        By continuing you agree to keep the swap kind and fair.<br>
+        <a href="../index.html">← Back to the landing page</a>
+      </p>
+    </div>
+  </section>
 
   <script src="../js/client-api-supabase.js"></script>
+  <script src="../js/client-api.js"></script>
+  <script src="../js/constants.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
   <script>
     var isSignUp = false;
-    API.me(function(err, u) { if (u) location.href = 'feed.html'; });
+    var form = document.getElementById('auth-form');
+    var errorEl = document.getElementById('auth-error');
+    var submitBtn = document.getElementById('auth-submit');
+    var subtitle = document.getElementById('auth-subtitle');
+    var usernameInput = document.getElementById('auth-username');
+    var passwordInput = document.getElementById('auth-password');
+    var passwordHint = document.getElementById('password-hint');
+
+    API.me(function (err, user) {
+      if (user) window.location.href = 'feed.html';
+    });
+
+    attachVoiceInput(usernameInput, document.getElementById('username-mic'));
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.classList.add('show');
+      errorEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
 
     function switchTab(tab) {
       isSignUp = tab === 'signup';
-      document.querySelectorAll('.auth-tab').forEach(function(t) { t.classList.toggle('active', t.dataset.tab === tab); });
-      document.getElementById('auth-submit').textContent = isSignUp ? 'Create Account' : 'Sign In';
-      document.getElementById('auth-subtitle').textContent = isSignUp ? 'Join our community of learners' : 'Welcome back! Sign in to continue';
-      document.getElementById('auth-error').classList.remove('show');
+      document.querySelectorAll('.auth-tab').forEach(function (btn) {
+        var active = btn.getAttribute('data-tab') === tab;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      submitBtn.textContent = isSignUp ? 'Create my account' : 'Sign in';
+      subtitle.textContent = isSignUp
+        ? 'A username, a password, and one skill you would love to share. That is enough.'
+        : 'Sign in to return to your swaps, or make a new account in a few seconds.';
+      passwordInput.setAttribute('autocomplete', isSignUp ? 'new-password' : 'current-password');
+      passwordHint.style.display = isSignUp ? 'block' : 'none';
+      errorEl.classList.remove('show');
+      usernameInput.focus();
     }
 
-    function handleAuth(e) {
+    document.querySelectorAll('.auth-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+    });
+
+    document.getElementById('password-toggle').addEventListener('click', function () {
+      var showing = passwordInput.type === 'text';
+      passwordInput.type = showing ? 'password' : 'text';
+      this.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      this.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      this.innerHTML = showing
+        ? '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>'
+        : '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6M6.6 6.6C3.6 8.6 2 12 2 12s3.5 6 10 6a10 10 0 0 0 4.1-.8"/></svg>';
+    });
+
+    document.getElementById('auth-listen-btn').addEventListener('click', function () {
+      speak('Skill Swap is a fair exchange of skills. First, make an account with a username and a password. Then share one thing you can teach and one thing you would love to learn. We will show you people whose skills overlap with yours. You can chat, plan a session, and meet by video. If reading is difficult, tap the speaker icon anywhere to hear it aloud, or use the microphone to speak instead of typing. There are no fees, and no follower counts. Just people who want to pass something on.');
+    });
+
+    form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var errEl = document.getElementById('auth-error');
-      errEl.classList.remove('show');
-      var username = document.getElementById('auth-username').value.trim();
-      var password = document.getElementById('auth-password').value;
-      if (!username || !password) { errEl.textContent = 'Fill in all fields'; errEl.classList.add('show'); return; }
-      var cb = function(err, data) {
-        if (err) { errEl.textContent = err.error || err.message || 'Error'; errEl.classList.add('show'); return; }
-        location.href = 'feed.html';
-      };
-      if (isSignUp) {
-        API.signup(username, password, cb);
-      } else {
-        API.login(username, password, cb);
+      errorEl.classList.remove('show');
+      var username = usernameInput.value.trim();
+      var password = passwordInput.value;
+      if (!username || !password) {
+        showError('Please fill in your username and password.');
+        return;
       }
-    }
+      if (isSignUp && password.length < 6) {
+        showError('Use at least 6 characters for your password.');
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner spinner-sm"></span> ' + (isSignUp ? 'Creating…' : 'Signing in…');
+      var done = function (err) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = isSignUp ? 'Create my account' : 'Sign in';
+        if (err) {
+          showError(err.error || err.message || 'Something went wrong. Please try again.');
+          return;
+        }
+        window.location.href = 'feed.html';
+      };
+      if (isSignUp) API.signup(username, password, done);
+      else API.login(username, password, done);
+    });
   </script>
 </body>
 </html>

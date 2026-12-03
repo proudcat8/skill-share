@@ -1,10 +1,11 @@
 {
   "name": "skillshare",
   "version": "1.0.0",
-  "description": "Learn and teach skills from people around the world.",
+  "description": "A warm, visual-first skill exchange. Learn, teach, belong.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node scripts/serve.js",
+    "legacy": "node server.js"
   },
   "repository": {
     "type": "git",

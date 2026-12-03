@@ -2,102 +2,268 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Skill Swap is a warm, visual community where people teach what they know and learn what they have always wanted to try. No money. Just a fair exchange.">
+  <meta name="theme-color" content="#090B0A">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0a0a12">
-  <title>Skill Swap — Learn & Teach the World</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%235b7cf7'/><text x='50' y='68' font-size='45' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>S</text></svg>">
+  <title>Skill Swap — Learn. Teach. Belong.</title>
+  <link rel="icon" href="assets/favicon.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body>
-  <div id="landing-page" class="page active">
-    <nav class="landing-nav" aria-label="Main navigation">
-      <div class="logo"><img src="logo/logo.jpeg" alt="SkillSwap" class="logo-img"><span class="logo-text">Skill<span>Swap</span></span></div>
+<body class="landing-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <nav class="landing-nav" id="landing-nav" aria-label="Main navigation">
+    <div class="landing-inner">
+      <a class="brand" href="index.html" aria-label="Skill Swap home">
+        <img class="brand-mark" src="assets/logo-mark.png" alt="">
+        <span class="brand-word">Skill<span>Swap</span></span>
+      </a>
       <div class="nav-links">
-        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#features">Why it feels different</a>
         <a href="#skills">Skills</a>
-        <a href="pages/auth.html" class="btn btn-primary btn-sm">Get Started</a>
+        <button class="nav-listen" data-speak-toggle data-speak-page type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          Listen
+        </button>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a href="pages/auth.html" class="btn btn-primary btn-sm">Find your swap</a>
       </div>
-    </nav>
+    </div>
+  </nav>
 
+  <main id="main">
     <section class="hero">
-      <div class="hero-content">
-        <span class="badge">Connecting the world through skills</span>
-        <h1>Learn anything from<br><span class="gradient-text">anyone in the world</span></h1>
-        <p>A grandma in Italy teaches you pasta. You teach her social media. Real skills, real people, real connections.</p>
-        <a href="pages/auth.html" class="btn btn-primary btn-lg">Start Sharing Skills &rarr;</a>
-      </div>
-    </section>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="hero-eyebrow"><span class="dot"></span> A fair exchange, not a marketplace</span>
+          <h1 class="hero-title">Every skill<br>you have is<br><em>worth sharing.</em></h1>
+          <p class="hero-lead">A grandma in Bologna teaches you pasta by feel. You show her how to photograph it. No money changes hands — only patience, stories, and something new to carry.</p>
+          <div class="hero-actions">
+            <a href="pages/auth.html" class="btn btn-primary btn-lg">Start swapping</a>
+            <button class="btn btn-ghost btn-lg" type="button" onclick="API.startDemo()">Explore the demo <span aria-hidden="true">✨</span></button>
+          </div>
+          <div class="hero-trust">
+            <div class="trust-avatars" aria-hidden="true">
+              <span class="avatar">🌻</span>
+              <span class="avatar">🦉</span>
+              <span class="avatar">🦋</span>
+              <span class="avatar">🪴</span>
+            </div>
+            <p class="trust-copy"><strong>Made for every kind of learner.</strong><br>Read it, listen to it, or speak it — the app meets you where you are.</p>
+          </div>
+          <p class="hero-note" style="margin-top:18px">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.7 7.5 9 4.3-1.3 7.5-4.5 7.5-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+            No fees. No follower counts. Just people who want to pass something on.
+          </p>
+        </div>
 
-    <section id="features" class="features">
-      <h2 class="anim">Everything you need to <span class="highlight">share & learn</span></h2>
-      <div class="features-grid stagger">
-        <div class="feature-card">
-          <div class="feature-icon">&#128101;</div>
-          <h3>Share Skills</h3>
-          <p>Post what you can teach and discover what others want to share</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">&#128249;</div>
-          <h3>Video Calls</h3>
-          <p>Learn face-to-face with built-in HD video calls</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">&#128197;</div>
-          <h3>Schedule Sessions</h3>
-          <p>Book convenient times for one-on-one skill-sharing</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon">&#127757;</div>
-          <h3>Global Community</h3>
-          <p>Connect with people from every corner of the world</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="skills" class="skills-section">
-      <h2 class="anim">Skills you can explore</h2>
-      <div class="skills-cloud stagger" id="skills-cloud"></div>
-    </section>
-
-   
-
-    <section class="footer-team" style="max-width:480px;margin:0 auto var(--sp-10)">
-      <div class="footer-team-label">Built by</div>
-      <div class="footer-team-names">
-        <div class="footer-person">
-          <div class="footer-person-avatar">AS</div>
-          <a href="https://www.linkedin.com/in/ayush-solanki-15b9ba349?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="footer-person-name">Ayush Solanki</a>
-        </div>
-        <div class="footer-person">
-          <div class="footer-person-avatar">AD</div>
-          <a href="https://github.com/proudcat8" target="_blank" rel="noopener noreferrer" class="footer-person-name">Aaditya Das</a>
+        <div class="hero-visual">
+          <div class="hero-frame">
+            <img src="assets/image25.webp" alt="A warm illustrated circle of people connected by a network of golden lights" width="1200" height="1200">
+            <div class="hero-frame-label">
+              <span class="pulse-dot"></span>
+              <span>Live swap · Mumbai ↔ Bologna</span>
+            </div>
+          </div>
+          <div class="floating-card float-1" aria-hidden="true">
+            <span class="fc-icon">🧠</span>
+            <span><strong>Smart match</strong><small>You teach design. She wants to learn.</small></span>
+          </div>
+          <div class="floating-card float-2" aria-hidden="true">
+            <span class="fc-icon">🔊</span>
+            <span><strong>Listen to anything</strong><small>Every post, in your language.</small></span>
+          </div>
+          <div class="floating-card float-3" aria-hidden="true">
+            <span class="fc-icon">🤝</span>
+            <span><strong>One fair swap</strong><small>Pasta for photography.</small></span>
+          </div>
         </div>
       </div>
     </section>
 
-    <footer class="site-footer-landing">
-      <p>Skill Swap &mdash; Built with care</p>
-    </footer>
-  </div>
+    <section class="section" id="how">
+      <div class="section-head anim">
+        <span class="eyebrow">Three quiet steps</span>
+        <h2>How a swap <em>actually</em> happens</h2>
+        <p>No bidding, no algorithms shouting for attention. Just a simple path from “I know a little” to “I learned something today.”</p>
+      </div>
+      <div class="how-grid stagger">
+        <article class="how-card">
+          <span class="how-number">01</span>
+          <div class="how-icon" aria-hidden="true">🎓</div>
+          <h3>Show one skill</h3>
+          <p>Teach something you already do — a recipe, a chord, a repair, a language. It does not need to be impressive. It only needs to be yours.</p>
+        </article>
+        <article class="how-card">
+          <span class="how-number">02</span>
+          <div class="how-icon" aria-hidden="true">🤝</div>
+          <h3>Find a fair match</h3>
+          <p>We look for the overlap: what you can teach, what they want to learn, and the other way around. A swap that feels even for both of you.</p>
+        </article>
+        <article class="how-card">
+          <span class="how-number">03</span>
+          <div class="how-icon" aria-hidden="true">🌱</div>
+          <h3>Meet, swap, grow</h3>
+          <p>Chat, choose a time, meet by video or in person. Then leave a kind review so the next person knows what to expect.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="features" style="padding-top:0">
+      <div class="section-head anim">
+        <span class="eyebrow">Built with care</span>
+        <h2>Less scrolling. <em>More knowing.</em></h2>
+        <p>The details that make a skill exchange feel safe, human, and worth returning to.</p>
+      </div>
+      <div class="feature-grid stagger">
+        <article class="feature-card">
+          <div class="feature-icon" data-icon="sparkle">🧠</div>
+          <h3>Smart matching</h3>
+          <p>See people whose “want to learn” overlaps with your “can teach” — and the other way around.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon" data-icon="video">📹</div>
+          <h3>Face-to-face calls</h3>
+          <p>Meet in a private video room without installing another app. Bring the ingredients; make a mess together.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon" data-icon="calendar">📅</div>
+          <h3>Gentle scheduling</h3>
+          <p>Plan a session in a few taps. Quick times, clear durations, and a calendar that keeps track for you.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon" data-icon="star">⭐</div>
+          <h3>Trust that grows</h3>
+          <p>Reviews live beside every profile. Reputation is built slowly, by showing up and being kind.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0">
+      <div class="split-feature anim">
+        <div class="split-image">
+          <img src="assets/image5.webp" alt="An illustrated video call between a woman at a laptop and a musician, with shared screens" width="1200" height="765" loading="lazy">
+        </div>
+        <div class="split-copy">
+          <span class="eyebrow">Room for everyone</span>
+          <h2>A swap that <em>crosses</em> the screen</h2>
+          <p>Language should be a bridge, not a barrier. Skill Swap pairs live video with quiet tools that help everyone take part — whether they read easily or not at all.</p>
+          <ul class="split-list">
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span> Read-aloud for posts, messages and whole pages</li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span> Speak instead of typing, in nine Indian and global voices</li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span> Emoji-first categories and one-tap phrases</li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span> Text size, high contrast and calm motion, when you want them</li>
+          </ul>
+          <a href="pages/auth.html" class="btn btn-primary">Try a gentler way to learn</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="skills" style="padding-top:0">
+      <div class="section-head center anim">
+        <span class="eyebrow">Fifteen little worlds</span>
+        <h2>What will you <em>swap</em> today?</h2>
+        <p>Every category has a face, a colour, and a verb. Pick one and see who is already inside.</p>
+      </div>
+      <div class="skill-grid stagger" id="skill-grid"></div>
+    </section>
+
+    <section class="community-band">
+      <div class="community-inner">
+        <div class="community-image anim">
+          <img src="assets/image29.webp" alt="Many hands of different colours reaching toward the same warm light" width="1000" height="1500" loading="lazy">
+        </div>
+        <div class="community-copy anim">
+          <span class="eyebrow">A community, not a crowd</span>
+          <h2>The best things are <em>passed on.</em></h2>
+          <p>Skill Swap began with a simple observation: everybody knows something worth teaching, and everybody is curious about something they were never taught. When those two facts meet, a stranger becomes a neighbour.</p>
+          <blockquote class="quote-block">
+            <p>“My grandmother taught me to make pasta without measuring anything. I would love to pass that on.”</p>
+            <span>Maria · Bologna</span>
+          </blockquote>
+          <div class="stats-row">
+            <div><div class="stat-number">1:1</div><div class="stat-label">Every swap is personal</div></div>
+            <div><div class="stat-number">15</div><div class="stat-label">Skill worlds to explore</div></div>
+            <div><div class="stat-number">0</div><div class="stat-label">Rupees required</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="team-card anim">
+        <div class="team-copy">
+          <span class="eyebrow">Built by two people who kept swapping</span>
+          <h3>Small team. Long table.</h3>
+          <p>Made with care in India, for anyone who has ever wanted to learn something from a real person.</p>
+        </div>
+        <div class="team-people">
+          <a class="team-person" href="https://www.linkedin.com/in/ayush-solanki-15b9ba349" target="_blank" rel="noopener noreferrer">
+            <span class="avatar">🪄</span>
+            <span><strong>Ayush Solanki</strong><small>Creator &amp; vision</small></span>
+          </a>
+          <a class="team-person" href="https://github.com/proudcat8" target="_blank" rel="noopener noreferrer">
+            <span class="avatar">🦊</span>
+            <span><strong>Aaditya Das</strong><small>Builder &amp; design</small></span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="brand" href="index.html" aria-label="Skill Swap home">
+        <img class="brand-mark" src="assets/logo-mark.png" alt="">
+        <span class="brand-word">Skill<span>Swap</span></span>
+      </a>
+      <p class="footer-note">A fair exchange of things worth knowing. © <span id="year"></span> Skill Swap.</p>
+      <div class="footer-links">
+        <a href="#how">How it works</a>
+        <a href="#skills">Skills</a>
+        <a href="pages/auth.html">Sign in</a>
+      </div>
+    </div>
+  </footer>
 
   <script src="js/client-api-supabase.js"></script>
+  <script src="js/client-api.js"></script>
   <script src="js/constants.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
   <script>
-    API.me(function(err, u) { if (u) location.href = 'pages/feed.html'; });
+    document.getElementById('year').textContent = new Date().getFullYear();
 
-    var cloud = document.getElementById('skills-cloud');
-    SKILL_CATEGORIES.forEach(function(c) {
-      cloud.innerHTML += '<span class="skill-pill">' + c.icon + ' ' + c.label + '</span>';
+    document.querySelectorAll('[data-icon]').forEach(function (el) {
+      el.innerHTML = svgIcon(el.getAttribute('data-icon'));
     });
-    setTimeout(initScrollAnimations, 200);
+
+    var grid = document.getElementById('skill-grid');
+    grid.innerHTML = SKILL_CATEGORIES.map(function (cat) {
+      return '<a class="skill-tile" href="pages/feed.html?category=' + encodeURIComponent(cat.id) + '" style="--cat:' + cat.color + '">' +
+        '<span class="skill-tile-icon" aria-hidden="true">' + cat.icon + '</span>' +
+        '<span class="skill-tile-copy"><strong>' + escapeHtml(cat.label) + '</strong><small>' + escapeHtml(cat.verb) + '</small></span></a>';
+    }).join('');
+
+    var nav = document.getElementById('landing-nav');
+    var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 18); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    initScrollAnimations();
+
+    API.me(function (err, user) {
+      var explicitDemo = false;
+      try { explicitDemo = localStorage.getItem('ss_demo') === '1'; } catch (e) {}
+      if (user && (!API.isDemo || explicitDemo)) window.location.href = 'pages/feed.html';
+    });
   </script>
 </body>
 </html>

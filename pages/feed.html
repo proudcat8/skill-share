@@ -2,242 +2,373 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090B0A">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0a0a12">
   <title>Feed — Skill Swap</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%235b7cf7'/><text x='50' y='68' font-size='45' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>S</text></svg>">
+  <link rel="icon" href="../assets/favicon.png">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div id="app"></div>
+
   <script src="../js/client-api-supabase.js"></script>
+  <script src="../js/client-api.js"></script>
   <script src="../js/constants.js"></script>
   <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js"></script>
   <script src="../js/layout.js"></script>
   <script>
-    let activeCategory = 'all';
-    let postType = 'teach';
+    var activeCategory = 'all';
+    var postType = 'teach';
+    var selectedCategory = '';
+    var activeQuery = '';
+    var allPosts = [];
+    var challenge = null;
+    var feedWired = false;
 
-    initLayout().then(function() { renderFeed(); });
+    initLayout().then(function () {
+      activeCategory = getParam('category') || 'all';
+      if (!SKILL_CATEGORIES.some(function (c) { return c.id === activeCategory; })) activeCategory = 'all';
+      activeQuery = (getParam('q') || '').trim();
+      renderFeed();
+      loadPosts();
+      loadMatches();
+      loadChallenge();
+      loadWallet();
+    });
 
     function renderFeed() {
-      var filterHTML = '<button class="filter-pill active" onclick="filterCategory(\'all\',this)">All Skills</button>' +
-        SKILL_CATEGORIES.map(function(c) {
-          return '<button class="filter-pill" onclick="filterCategory(\'' + c.id + '\',this)">' + c.icon + ' ' + c.label + '</button>';
+      var composerAvatar = avatarHTML(currentUser.username, currentUser.avatar_url, 'avatar-md');
+      var filters = '<button class="filter-pill' + (activeCategory === 'all' ? ' active' : '') + '" data-cat="all"><span class="filter-emoji">✨</span> All skills</button>' +
+        SKILL_CATEGORIES.map(function (c) {
+          return '<button class="filter-pill' + (activeCategory === c.id ? ' active' : '') + '" data-cat="' + c.id + '"><span class="filter-emoji">' + c.icon + '</span> ' + escapeHtml(c.label) + '</button>';
         }).join('');
 
       document.getElementById('app-content').innerHTML =
-        '<div class="feed-container">' +
-          '<div class="post-composer anim">' +
-            '<div class="composer-header">' +
-              '<div class="avatar">' + getInitials(currentUser.username) + '</div>' +
-              '<textarea class="composer-input" placeholder="What skill can you share with the world?" rows="1" onfocus="expandComposer()"></textarea>' +
-            '</div>' +
-            '<div class="composer-expanded" id="composer-expanded">' +
-              '<div class="type-toggle">' +
-                '<button class="type-btn active-teach" id="type-teach" onclick="setType(\'teach\')">&#127891; I can teach this</button>' +
-                '<button class="type-btn" id="type-learn" onclick="setType(\'learn\')">&#128218; I want to learn this</button>' +
+        '<div class="feed-layout">' +
+          '<div class="feed-main">' +
+            '<div class="composer" id="composer">' +
+              '<div class="composer-top">' +
+                composerAvatar +
+                '<textarea class="composer-input" id="post-body" rows="2" placeholder="What can you teach, or what do you wish to learn?" aria-label="Share a skill"></textarea>' +
+                '<button class="icon-btn icon-btn-gold" type="button" data-voice-for="post-body" aria-label="Speak your post">' + svgIcon('mic') + '</button>' +
               '</div>' +
-              '<textarea class="textarea" id="post-body" placeholder="Tell us about this skill..." rows="3"></textarea>' +
-              '<div class="composer-row">' +
-                '<input class="input" id="skill-input" placeholder="Skill name (e.g. Pasta Making)">' +
-                '<select class="select" id="category-select" style="max-width:180px">' +
-                  '<option value="">Category</option>' +
-                  SKILL_CATEGORIES.map(function(c) {
-                    return '<option value="' + c.id + '">' + c.icon + ' ' + c.label + '</option>';
+              '<div class="composer-open">' +
+                '<div class="type-cards">' +
+                  '<button class="type-card active" type="button" data-type="teach"><span class="type-emoji">🎓</span><span><strong>I can teach this</strong><small>Share something you know</small></span></button>' +
+                  '<button class="type-card learn" type="button" data-type="learn"><span class="type-emoji">📚</span><span><strong>I want to learn this</strong><small>Ask for a gentle start</small></span></button>' +
+                '</div>' +
+                '<div class="composer-field">' +
+                  '<label class="section-label" for="skill-input">Name the skill</label>' +
+                  '<div class="input-with-action">' +
+                    '<input class="input" id="skill-input" placeholder="e.g. Pasta from scratch, Guitar chords…" autocomplete="off">' +
+                    '<button class="icon-btn" type="button" data-voice-for="skill-input" aria-label="Speak the skill name">' + svgIcon('mic') + '</button>' +
+                  '</div>' +
+                '</div>' +
+                '<p class="section-label">Pick a world</p>' +
+                '<div class="category-picker" id="category-picker">' +
+                  SKILL_CATEGORIES.map(function (c) {
+                    return '<button class="cat-tile" type="button" data-cat="' + c.id + '" style="--cat:' + c.color + '"><span class="cat-emoji">' + c.icon + '</span><span>' + escapeHtml(c.label) + '</span></button>';
                   }).join('') +
-                '</select>' +
-              '</div>' +
-              '<div class="composer-actions">' +
-                '<button class="btn btn-ghost btn-sm" onclick="collapseComposer()">Cancel</button>' +
-                '<button class="btn btn-primary btn-sm" onclick="submitPost()">Share</button>' +
+                '</div>' +
+                '<p class="section-label">Start with a phrase</p>' +
+                '<div class="quick-phrases" id="quick-phrases">' +
+                  QUICK_PHRASES.map(function (p) {
+                    return '<button class="phrase-chip" type="button" data-phrase="' + escapeAttr(p.text) + '">' + p.icon + ' ' + escapeHtml(p.text) + '</button>';
+                  }).join('') +
+                '</div>' +
+                '<div class="composer-actions">' +
+                  '<span class="composer-hint">Ctrl + Enter to share</span>' +
+                  '<button class="btn btn-ghost btn-sm" type="button" id="composer-cancel">Cancel</button>' +
+                  '<button class="btn btn-primary btn-sm" type="button" id="share-post">' + svgIcon('sparkle') + ' Share</button>' +
+                '</div>' +
               '</div>' +
             '</div>' +
+            '<div class="filter-bar" role="group" aria-label="Filter by skill world">' + filters + '</div>' +
+            '<p class="hint-text" id="search-note" style="display:none;margin-bottom:10px"></p>' +
+            '<div id="posts-list" class="stagger"><div class="search-loading"><span class="spinner spinner-sm"></span> Gathering skills…</div></div>' +
           '</div>' +
-          '<div class="filter-bar anim" style="transition-delay:0.08s">' + filterHTML + '</div>' +
-          '<div id="posts-list" class="stagger"></div>' +
+          '<aside class="feed-rail" aria-label="Your swap rail">' +
+            '<section class="rail-card">' +
+              '<div class="rail-head"><span class="rail-title">Matches for you</span><button class="rail-link" type="button" onclick="openHelpModal()">How?</button></div>' +
+              '<div class="matches-list" id="matches-list"><div class="search-loading"><span class="spinner spinner-sm"></span> Looking…</div></div>' +
+            '</section>' +
+            '<section class="rail-card challenge-card">' +
+              '<div class="challenge-icon" id="challenge-icon">🍲</div>' +
+              '<h3 id="challenge-title">Teach a family recipe</h3>' +
+              '<p id="challenge-text">Share a dish you grew up with and the story behind it.</p>' +
+              '<button class="btn btn-primary btn-sm" type="button" id="challenge-btn">Share your take</button>' +
+            '</section>' +
+            '<section class="rail-card">' +
+              '<div class="rail-head"><span class="rail-title">Skill wallet</span><button class="rail-link" type="button" onclick="location.href=\'profile.html?id=' + encodeURIComponent(currentUser.id) + '\'">Open</button></div>' +
+              '<div class="wallet-stats">' +
+                '<div class="wallet-stat"><div class="wallet-number" id="wallet-credits">—</div><div class="wallet-label">Credits</div></div>' +
+                '<div class="wallet-stat"><div class="wallet-number" id="wallet-swaps">—</div><div class="wallet-label">Swaps</div></div>' +
+                '<div class="wallet-stat"><div class="wallet-number" id="wallet-reviews">—</div><div class="wallet-label">Reviews</div></div>' +
+              '</div>' +
+              '<p class="hint-text" style="margin-top:10px">Credits grow when you show up for a swap. They are a thank-you, never a price.</p>' +
+            '</section>' +
+          '</aside>' +
         '</div>';
 
+      wireFeed();
       initScrollAnimations();
-      loadPosts();
     }
 
-    function setType(type) {
-      postType = type;
-      document.getElementById('type-teach').className = 'type-btn' + (type === 'teach' ? ' active-teach' : '');
-      document.getElementById('type-learn').className = 'type-btn' + (type === 'learn' ? ' active-learn' : '');
-    }
+    function wireFeed() {
+      var composer = document.getElementById('composer');
+      var bodyInput = document.getElementById('post-body');
+      var skillInput = document.getElementById('skill-input');
+      wireVoiceInputs(document.getElementById('app-content'));
 
-    function expandComposer() {
-      document.getElementById('composer-expanded').classList.add('show');
-    }
-
-    function collapseComposer() {
-      document.getElementById('composer-expanded').classList.remove('show');
-    }
-
-    function submitPost() {
-      var body = document.getElementById('post-body').value.trim();
-      var skill_tag = document.getElementById('skill-input').value.trim();
-      var category = document.getElementById('category-select').value;
-      if (!body || !skill_tag || !category) { showToast('Fill in all fields', 'error'); return; }
-      API.createPost(postType, body, skill_tag, category, function(err, result) {
-        if (err) { showToast(err.error || 'Error posting', 'error'); return; }
-        document.getElementById('post-body').value = '';
-        document.getElementById('skill-input').value = '';
-        document.getElementById('category-select').value = '';
-        collapseComposer();
-        showToast('Post shared!', 'success');
-        loadPosts();
-      });
-    }
-
-    function filterCategory(cat, el) {
-      activeCategory = cat;
-      document.querySelectorAll('.filter-pill').forEach(function(p) { p.classList.remove('active'); });
-      el.classList.add('active');
-      loadPosts();
-    }
-
-    function loadPosts() {
-      var cat = activeCategory !== 'all' ? activeCategory : '';
-      API.getPosts(cat, function(err, posts) {
-        if (err) posts = [];
-        var el = document.getElementById('posts-list');
-        if (!posts.length) {
-          el.innerHTML = '<div class="empty-state anim visible"><div class="icon">&#10024;</div><p>No posts yet. Be the first to share a skill!</p></div>';
-          return;
+      bodyInput.addEventListener('focus', function () { composer.classList.add('open'); });
+      bodyInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          sharePost();
         }
-        el.innerHTML = posts.map(function(p) {
-          var cat = getCategoryInfo(p.category);
-          var badge = p.type === 'teach'
-            ? '<span class="post-badge teach">&#127891; Teaching</span>'
-            : '<span class="post-badge learn">&#128218; Learning</span>';
-          var likedClass = p.liked ? ' liked' : '';
-          var deleteBtn = p.author_id === currentUser.id
-            ? '<button class="post-action" style="margin-left:auto" onclick="deletePost(' + p.id + ',this)" aria-label="Delete post"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>'
-            : '';
-
-          return '<div class="post-card anim visible">' +
-            '<div class="post-header">' +
-              '<div class="avatar">' + getInitials(p.author_name) + '</div>' +
-              '<div style="flex:1;min-width:0">' +
-                '<a class="post-author" href="profile.html?id=' + p.author_id + '">' + escapeHtml(p.author_name) + '</a>' +
-                '<div class="post-time">' + timeAgo(p.created_at) + '</div>' +
-              '</div>' +
-              badge +
-            '</div>' +
-            '<div class="post-body">' + escapeHtml(p.body) + '</div>' +
-            '<div class="post-skill-tag">' + cat.icon + ' ' + escapeHtml(p.skill_tag) + '</div>' +
-            '<div class="post-actions">' +
-              '<button class="post-action' + likedClass + '" onclick="toggleLike(' + p.id + ',this)">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>' +
-                '<span class="like-count">' + p.like_count + '</span>' +
-              '</button>' +
-              '<button class="post-action" onclick="toggleComments(' + p.id + ')">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
-                '<span class="comment-count">' + p.comments_count + '</span>' +
-              '</button>' +
-              deleteBtn +
-            '</div>' +
-            '<div class="comments-section" id="comments-' + p.id + '">' +
-              '<div class="comments-list" id="comments-list-' + p.id + '"></div>' +
-              '<div class="comment-input-row">' +
-                '<input class="input" id="comment-input-' + p.id + '" placeholder="Write a comment..." onkeydown="if(event.key===\'Enter\')addComment(' + p.id + ')">' +
-                '<button class="btn btn-primary btn-sm" onclick="addComment(' + p.id + ')">Post</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-        }).join('');
-
-        initScrollAnimations();
       });
-    }
 
-    function toggleComments(postId) {
-      var section = document.getElementById('comments-' + postId);
-      var isOpen = section.classList.contains('open');
-      section.classList.toggle('open');
-      if (!isOpen) {
-        API.getComments(postId, function(err, comments) {
-          if (err) comments = [];
-          var list = document.getElementById('comments-list-' + postId);
-          if (!comments.length) {
-            list.innerHTML = '<p style="font-size:13px;color:var(--text-tertiary);padding:4px 0">No comments yet</p>';
-            return;
+      document.querySelectorAll('[data-type]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          postType = btn.getAttribute('data-type');
+          document.querySelectorAll('[data-type]').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          bodyInput.focus();
+        });
+      });
+
+      document.querySelectorAll('#category-picker [data-cat]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectedCategory = btn.getAttribute('data-cat');
+          document.querySelectorAll('#category-picker [data-cat]').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+        });
+      });
+
+      document.querySelectorAll('#quick-phrases [data-phrase]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var phrase = btn.getAttribute('data-phrase');
+          bodyInput.value = bodyInput.value ? bodyInput.value.replace(/\s+$/, '') + ' ' + phrase : phrase;
+          composer.classList.add('open');
+          bodyInput.focus();
+        });
+      });
+
+      document.getElementById('composer-cancel').addEventListener('click', function () {
+        composer.classList.remove('open');
+        bodyInput.value = '';
+        skillInput.value = '';
+        selectedCategory = '';
+        document.querySelectorAll('#category-picker [data-cat]').forEach(function (b) { b.classList.remove('active'); });
+      });
+
+      document.getElementById('share-post').addEventListener('click', sharePost);
+
+      document.querySelectorAll('.filter-pill[data-cat]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeCategory = btn.getAttribute('data-cat');
+          activeQuery = '';
+          document.querySelectorAll('.filter-pill[data-cat]').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          var note = document.getElementById('search-note');
+          note.style.display = 'none';
+          updateUrl();
+          loadPosts();
+        });
+      });
+
+      document.getElementById('challenge-btn').addEventListener('click', useChallenge);
+      document.getElementById('matches-list').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-match-schedule]');
+        if (!btn) return;
+        openScheduleModal({
+          userId: btn.getAttribute('data-match-user'),
+          username: btn.getAttribute('data-match-name'),
+          avatar: btn.getAttribute('data-match-avatar'),
+          onCreated: function () { loadWallet(); }
+        });
+      });
+
+      var postsList = document.getElementById('posts-list');
+      initPostInteractions(postsList);
+      postsList.addEventListener('post-deleted', function () {
+        setTimeout(function () {
+          if (!postsList.querySelector('.post-card')) {
+            postsList.innerHTML = renderEmptyState({
+              icon: '🌱',
+              title: 'A quiet feed',
+              text: 'Share the first skill, or invite a friend to swap with you.',
+              action: '<button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById(\'post-body\').focus()">Share a skill</button>'
+            });
           }
-          list.innerHTML = comments.map(function(c) {
-            var deleteBtn = c.author_id === currentUser.id
-              ? '<button class="post-action" style="flex-shrink:0;padding:2px" onclick="deleteComment(' + c.id + ')" aria-label="Delete comment"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>'
-              : '';
-            return '<div class="comment" id="comment-' + c.id + '">' +
-              '<div class="avatar">' + getInitials(c.author_name) + '</div>' +
-              '<div style="flex:1">' +
-                '<div class="comment-author">' + escapeHtml(c.author_name) + '<span class="comment-time">' + timeAgo(c.created_at) + '</span></div>' +
-                '<div class="comment-text">' + escapeHtml(c.body) + '</div>' +
-              '</div>' +
-              deleteBtn +
-            '</div>';
-          }).join('');
+        }, 260);
+      });
+
+      if (activeQuery) {
+        var note = document.getElementById('search-note');
+        note.style.display = 'block';
+        note.innerHTML = 'Showing results for “<strong>' + escapeHtml(activeQuery) + '</strong>”. <button class="btn-text" type="button" id="clear-search">Clear</button>';
+        document.getElementById('clear-search').addEventListener('click', function () {
+          activeQuery = '';
+          note.style.display = 'none';
+          updateUrl();
+          loadPosts();
         });
       }
     }
 
-    function deleteComment(commentId) {
-      if (!confirm('Delete comment?')) return;
-      API.deleteComment(commentId, function(err) {
-        if (err) { showToast('Error', 'error'); return; }
-        var el = document.getElementById('comment-' + commentId);
-        if (el) {
-          el.style.transition = 'opacity 0.2s, transform 0.2s';
-          el.style.opacity = '0';
-          el.style.transform = 'translateX(12px)';
-          setTimeout(function() { el.remove(); }, 200);
+    function sharePost() {
+      var body = document.getElementById('post-body').value.trim();
+      var skill = document.getElementById('skill-input').value.trim();
+      if (!body) { showToast('Tell people a little about the skill.', 'error'); document.getElementById('post-body').focus(); return; }
+      if (!skill) { showToast('Give the skill a short name.', 'error'); document.getElementById('skill-input').focus(); return; }
+      if (!selectedCategory) { showToast('Pick a skill world first.', 'error'); return; }
+      var btn = document.getElementById('share-post');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner spinner-sm"></span> Sharing…';
+      API.createPost(postType, body, skill, selectedCategory, function (err) {
+        btn.disabled = false;
+        btn.innerHTML = svgIcon('sparkle') + ' Share';
+        if (err) { showToast(err.error || 'Could not share your post.', 'error'); return; }
+        document.getElementById('post-body').value = '';
+        document.getElementById('skill-input').value = '';
+        document.getElementById('composer').classList.remove('open');
+        document.querySelectorAll('#category-picker [data-cat]').forEach(function (b) { b.classList.remove('active'); });
+        selectedCategory = '';
+        showToast('Shared. Someone is already listening.', 'success');
+        loadPosts();
+        loadWallet();
+      });
+    }
+
+    function updateUrl() {
+      var params = new URLSearchParams();
+      if (activeCategory !== 'all') params.set('category', activeCategory);
+      var next = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+      history.replaceState(null, '', next);
+    }
+
+    function loadPosts() {
+      var list = document.getElementById('posts-list');
+      list.innerHTML = '<div class="search-loading"><span class="spinner spinner-sm"></span> Gathering skills…</div>';
+      API.getPosts(activeCategory, function (err, posts) {
+        if (err) {
+          list.innerHTML = renderEmptyState({ icon: '🌧️', title: 'Could not load the feed', text: err.error || 'Please try again in a moment.' });
+          return;
         }
-        showToast('Comment deleted', 'success');
+        allPosts = posts || [];
+        var filtered = allPosts;
+        if (activeQuery) {
+          var q = activeQuery.toLowerCase();
+          filtered = allPosts.filter(function (p) {
+            var cat = getCategoryInfo(p.category);
+            return (p.body + ' ' + p.skill_tag + ' ' + p.author_name + ' ' + cat.label).toLowerCase().indexOf(q) !== -1;
+          });
+        }
+        renderPosts(filtered);
       });
     }
 
-    function addComment(postId) {
-      var input = document.getElementById('comment-input-' + postId);
-      var body = input.value.trim();
-      if (!body) return;
-      API.addComment(postId, body, function(err) {
-        if (err) { showToast(err.error || 'Error commenting', 'error'); return; }
-        input.value = '';
-        toggleComments(postId);
-        setTimeout(function() { toggleComments(postId); }, 80);
-        var countEl = document.querySelector('#comments-' + postId).closest('.post-card').querySelector('.comment-count');
-        countEl.textContent = parseInt(countEl.textContent) + 1;
+    function renderPosts(posts) {
+      var list = document.getElementById('posts-list');
+      if (!posts.length) {
+        list.innerHTML = renderEmptyState({
+          icon: activeQuery ? '🔎' : '🌱',
+          title: activeQuery ? 'No matches in this world' : 'No posts here yet',
+          text: activeQuery ? 'Try a broader word, or clear the search to see every skill.' : 'Be the first to share something you know. Small skills count.',
+          action: '<button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById(\'post-body\').focus()">Share a skill</button>'
+        });
+        return;
+      }
+      list.innerHTML = posts.map(function (p) { return renderPostCard(p); }).join('');
+      wireVoiceInputs(list);
+      initScrollAnimations();
+
+      var focusId = getParam('focus');
+      if (focusId) {
+        var card = list.querySelector('[data-post-id="' + String(focusId).replace(/"/g, '\\"') + '"]');
+        if (card) {
+          card.classList.add('focus-post');
+          setTimeout(function () { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 180);
+        }
+      }
+    }
+
+    function loadMatches() {
+      var list = document.getElementById('matches-list');
+      API.getMatches(function (err, matches) {
+        if (err) {
+          list.innerHTML = '<div class="match-empty"><div class="match-empty-icon">🌧️</div><p>Could not look for matches just now.</p></div>';
+          return;
+        }
+        if (!matches || !matches.length) {
+          list.innerHTML = '<div class="match-empty"><div class="match-empty-icon">🌱</div><p>Add a few skills to your profile and we will find the overlap.</p><a class="btn btn-ghost btn-sm" href="profile.html?id=' + encodeURIComponent(currentUser.id) + '">Complete your profile</a></div>';
+          return;
+        }
+        list.innerHTML = matches.slice(0, 4).map(function (m) {
+          var user = m.user || {};
+          var reasons = '';
+          if (m.canTeach && m.canTeach.length) reasons += '<span class="reason-chip">You can teach ' + escapeHtml(m.canTeach[0]) + '</span>';
+          if (m.canLearn && m.canLearn.length) reasons += '<span class="reason-chip learn">They can teach ' + escapeHtml(m.canLearn[0]) + '</span>';
+          if (!reasons) reasons = '<span class="reason-chip">A fair overlap</span>';
+          return '<div class="match-card">' +
+            '<div class="match-head">' + avatarHTML(user.username, user.avatar_url, 'avatar-sm') +
+              '<span class="match-name"><strong>' + escapeHtml(user.username || 'Member') + '</strong><small>' + (user.teach_skills && user.teach_skills.length ? escapeHtml(user.teach_skills[0]) : 'New neighbour') + '</small></span>' +
+            '</div>' +
+            '<div class="match-reasons">' + reasons + '</div>' +
+            '<div class="match-actions">' +
+              '<a class="btn btn-ghost" href="profile.html?id=' + encodeURIComponent(user.id) + '">View</a>' +
+              '<button class="btn btn-primary" type="button" data-match-schedule data-match-user="' + escapeAttr(user.id) + '" data-match-name="' + escapeAttr(user.username || 'Member') + '" data-match-avatar="' + escapeAttr(user.avatar_url || '') + '">Swap</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
       });
     }
 
-    function toggleLike(postId, btn) {
-      API.toggleLike(postId, function(err, data) {
-        if (err) return;
-        btn.classList.toggle('liked', data.liked);
-        var count = btn.querySelector('.like-count');
-        count.textContent = parseInt(count.textContent) + (data.liked ? 1 : -1);
-      });
+    function loadChallenge() {
+      var d = new Date();
+      var day = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - day);
+      var weekKey = localDateKey(d);
+      challenge = CHALLENGES[hashString(weekKey) % CHALLENGES.length];
+      document.getElementById('challenge-icon').textContent = challenge.icon;
+      document.getElementById('challenge-title').textContent = challenge.title;
+      document.getElementById('challenge-text').textContent = challenge.text;
     }
 
-    function deletePost(postId, btn) {
-      if (!confirm('Delete this post?')) return;
-      API.deletePost(postId, function(err) {
-        if (err) { showToast('Error deleting', 'error'); return; }
-        var card = btn.closest('.post-card');
-        card.style.transition = 'opacity 0.2s, transform 0.2s';
-        card.style.transform = 'translateY(-8px)';
-        card.style.opacity = '0';
-        setTimeout(function() { card.remove(); }, 200);
-        showToast('Post deleted', 'success');
+    function useChallenge() {
+      if (!challenge) return;
+      var composer = document.getElementById('composer');
+      composer.classList.add('open');
+      document.getElementById('post-body').value = challenge.prompt + ' ';
+      var tile = document.querySelector('#category-picker [data-cat="' + challenge.category + '"]');
+      if (tile) tile.click();
+      document.getElementById('post-body').focus();
+      document.getElementById('post-body').setSelectionRange(9999, 9999);
+    }
+
+    function loadWallet() {
+      API.getSessions(function (err, sessions) {
+        var list = sessions || [];
+        var accepted = list.filter(function (s) { return s.status === 'accepted'; });
+        var taught = accepted.filter(function (s) { return s.organizer_id === currentUser.id; }).length;
+        var learned = accepted.filter(function (s) { return s.participant_id === currentUser.id; }).length;
+        document.getElementById('wallet-swaps').textContent = accepted.length;
+        document.getElementById('wallet-credits').textContent = 12 + taught * 8 + learned * 4;
+        API.getReviews(currentUser.id, function (revErr, data) {
+          document.getElementById('wallet-reviews').textContent = data ? data.count : 0;
+        });
       });
     }
   </script>

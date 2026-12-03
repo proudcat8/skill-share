@@ -2,197 +2,239 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090B0A">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0a0a12">
   <title>Schedule — Skill Swap</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%235b7cf7'/><text x='50' y='68' font-size='45' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>S</text></svg>">
+  <link rel="icon" href="../assets/favicon.png">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div id="app"></div>
+
+  <script src="../js/client-api-supabase.js"></script>
   <script src="../js/client-api.js"></script>
   <script src="../js/constants.js"></script>
   <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js"></script>
   <script src="../js/layout.js"></script>
   <script>
-    var calMonth = new Date().getMonth(), calYear = new Date().getFullYear(), selectedDate = null;
+    var calMonth = new Date().getMonth();
+    var calYear = new Date().getFullYear();
+    var selectedDate = null;
     var allSessions = [];
+    var scheduleWired = false;
 
-    initLayout().then(function() {
+    initLayout().then(function () {
       renderSchedule();
       loadSessions();
     });
 
     function renderSchedule() {
       document.getElementById('app-content').innerHTML =
-        '<div class="schedule-container">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--sp-5)" class="anim visible">' +
-            '<h2>Your Sessions</h2>' +
-            '<button class="btn btn-primary btn-sm" onclick="showNewSession()">+ New Session</button>' +
-          '</div>' +
-          '<div class="schedule-grid-layout" style="display:grid;grid-template-columns:1fr 320px;gap:var(--sp-6)">' +
-            '<div class="calendar-card anim visible">' +
-              '<div class="cal-header"><h3 id="cal-title"></h3><div class="cal-nav"><button onclick="changeMonth(-1)">&lsaquo;</button><button onclick="changeMonth(1)">&rsaquo;</button></div></div>' +
+        '<div class="schedule-layout">' +
+          '<div class="schedule-main">' +
+            '<div class="schedule-head anim visible">' +
+              '<div><span class="eyebrow">' + svgIcon('calendar') + ' A gentle rhythm</span>' +
+                '<h1>Your sessions</h1><p>Plan a swap, keep a promise, and leave a little room for surprise.</p></div>' +
+              '<button class="btn btn-primary" type="button" id="new-session">' + svgIcon('plus') + ' Plan a session</button>' +
+            '</div>' +
+            '<section class="calendar-card anim visible" aria-label="Calendar">' +
+              '<div class="cal-header"><h2 class="cal-title" id="cal-title"></h2>' +
+                '<div class="cal-nav"><button class="icon-btn" type="button" id="prev-month" aria-label="Previous month">' + svgIcon('chevronLeft') + '</button>' +
+                '<button class="icon-btn" type="button" id="next-month" aria-label="Next month">' + svgIcon('chevronRight') + '</button></div>' +
+              '</div>' +
               '<div class="cal-grid" id="cal-grid"></div>' +
-            '</div>' +
-            '<div class="sessions-list anim visible">' +
-              '<h3 id="sessions-title">Upcoming Sessions</h3>' +
-              '<div id="sessions-list"></div>' +
-            '</div>' +
+              '<div class="cal-footer"><div class="cal-legend"><span><span class="legend-dot"></span> Session day</span></div>' +
+                '<button class="btn-text" type="button" id="cal-today">Today</button></div>' +
+            '</section>' +
+            '<section class="sessions-panel anim visible">' +
+              '<div class="sessions-head"><h2 id="sessions-title">All sessions</h2><button class="btn-text" type="button" id="clear-date">Show all</button></div>' +
+              '<div class="session-list" id="session-list"><div class="search-loading"><span class="spinner spinner-sm"></span> Gathering sessions…</div></div>' +
+            '</section>' +
           '</div>' +
+          '<aside class="schedule-rail">' +
+            '<section class="rail-card" id="next-session-card"><div class="rail-head"><span class="rail-title">Next up</span><button class="rail-link" type="button" onclick="openHelpModal()">How?</button></div><div id="next-session-body"><p class="hint-text">Loading your next swap…</p></div></section>' +
+            '<section class="rail-card" id="rhythm-card">' +
+              '<div class="rail-head"><span class="rail-title">Your rhythm</span></div>' +
+              '<div class="wallet-stats">' +
+                '<div class="wallet-stat"><div class="wallet-number" id="stat-total">—</div><div class="wallet-label">Sessions</div></div>' +
+                '<div class="wallet-stat"><div class="wallet-number" id="stat-confirmed">—</div><div class="wallet-label">Confirmed</div></div>' +
+                '<div class="wallet-stat"><div class="wallet-number" id="stat-teaching">—</div><div class="wallet-label">Teaching</div></div>' +
+              '</div>' +
+              '<p class="hint-text" style="margin-top:10px">A confirmed session is a small promise. You can always cancel with kindness.</p>' +
+            '</section>' +
+            '<section class="rail-card challenge-card">' +
+              '<div class="challenge-icon">🕊️</div>' +
+              '<h3>Make it easy</h3>' +
+              '<p>Choose a time that leaves room to breathe. Thirty minutes of real attention is worth more than two rushed hours.</p>' +
+              '<button class="btn btn-primary btn-sm" type="button" onclick="openScheduleModal({ onCreated: loadSessions })">Plan a gentle session</button>' +
+            '</section>' +
+          '</aside>' +
         '</div>';
+
+      document.getElementById('new-session').addEventListener('click', function () {
+        openScheduleModal({ onCreated: loadSessions });
+      });
+      document.getElementById('prev-month').addEventListener('click', function () { changeMonth(-1); });
+      document.getElementById('next-month').addEventListener('click', function () { changeMonth(1); });
+      document.getElementById('cal-today').addEventListener('click', function () {
+        var today = new Date();
+        calMonth = today.getMonth();
+        calYear = today.getFullYear();
+        selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        renderCalendar();
+        renderSessionList();
+      });
+      document.getElementById('clear-date').addEventListener('click', function () {
+        selectedDate = null;
+        renderCalendar();
+        renderSessionList();
+      });
+      document.getElementById('cal-grid').addEventListener('click', function (e) {
+        var day = e.target.closest('[data-date]');
+        if (!day) return;
+        selectedDate = new Date(day.getAttribute('data-date') + 'T12:00:00');
+        renderCalendar();
+        renderSessionList();
+      });
+
       renderCalendar();
       renderSessionList();
     }
 
     function loadSessions() {
-      API.getSessions(function(err, sessions) {
-        if (err) return;
-        allSessions = sessions;
+      API.getSessions(function (err, sessions) {
+        if (err) {
+          document.getElementById('session-list').innerHTML = renderEmptyState({ icon: '🌧️', title: 'Could not load sessions', text: err.error || 'Please try again.' });
+          return;
+        }
+        allSessions = sessions || [];
         renderCalendar();
         renderSessionList();
+        renderRail();
       });
     }
 
     function renderCalendar() {
-      var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-      var titleEl = document.getElementById('cal-title');
-      if (titleEl) titleEl.textContent = months[calMonth] + ' ' + calYear;
-      var first = new Date(calYear, calMonth, 1), last = new Date(calYear, calMonth + 1, 0), today = new Date();
-      var html = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d) { return '<div class="cal-day-label">' + d + '</div>'; }).join('');
-      for (var i = 0; i < first.getDay(); i++) html += '<div></div>';
-      for (var d = 1; d <= last.getDate(); d++) {
+      var title = document.getElementById('cal-title');
+      if (!title) return;
+      title.textContent = new Date(calYear, calMonth, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
+      var first = new Date(calYear, calMonth, 1);
+      var days = new Date(calYear, calMonth + 1, 0).getDate();
+      var todayKey = localDateKey(new Date());
+      var html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) {
+        return '<div class="cal-day-label">' + d + '</div>';
+      }).join('');
+      var offset = (first.getDay() + 6) % 7;
+      for (var i = 0; i < offset; i++) html += '<div aria-hidden="true"></div>';
+      for (var d = 1; d <= days; d++) {
         var date = new Date(calYear, calMonth, d);
-        var isToday = date.toDateString() === today.toDateString();
-        var isSelected = selectedDate && date.toDateString() === selectedDate.toDateString();
-        var dateStr = date.toISOString().split('T')[0];
-        var hasSessions = allSessions.some(function(s) { return s.scheduled_at && s.scheduled_at.indexOf(dateStr) === 0; });
+        var key = localDateKey(date);
+        var hasSession = allSessions.some(function (s) { return s.scheduled_at && localDateKey(s.scheduled_at) === key; });
         var cls = 'cal-day';
-        if (isToday) cls += ' today';
-        if (isSelected) cls += ' selected';
-        if (hasSessions) cls += ' dots';
-        html += '<div class="' + cls + '" onclick="selectDay(' + calYear + ',' + calMonth + ',' + d + ')">' + d + '</div>';
+        if (key === todayKey) cls += ' today';
+        if (selectedDate && localDateKey(selectedDate) === key) cls += ' selected';
+        if (hasSession) cls += ' has-session';
+        html += '<button class="' + cls + '" type="button" data-date="' + key + '" aria-label="' + date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) + (hasSession ? ', has a session' : '') + '">' + d + '</button>';
       }
-      var grid = document.getElementById('cal-grid');
-      if (grid) grid.innerHTML = html;
+      document.getElementById('cal-grid').innerHTML = html;
     }
 
     function changeMonth(dir) {
       calMonth += dir;
       if (calMonth > 11) { calMonth = 0; calYear++; }
       if (calMonth < 0) { calMonth = 11; calYear--; }
-      renderCalendar();
-    }
-
-    function selectDay(y, m, d) {
-      selectedDate = new Date(y, m, d);
+      selectedDate = null;
       renderCalendar();
       renderSessionList();
     }
 
     function renderSessionList() {
-      var el = document.getElementById('sessions-list');
+      var el = document.getElementById('session-list');
       if (!el) return;
       var title = document.getElementById('sessions-title');
-      var filtered = allSessions;
+      var filtered = allSessions.slice();
       if (selectedDate) {
-        var ds = selectedDate.toISOString().split('T')[0];
-        filtered = allSessions.filter(function(s) { return s.scheduled_at && s.scheduled_at.indexOf(ds) === 0; });
-        title.textContent = 'Sessions on ' + selectedDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        var key = localDateKey(selectedDate);
+        filtered = filtered.filter(function (s) { return s.scheduled_at && localDateKey(s.scheduled_at) === key; });
+        title.textContent = 'Sessions on ' + selectedDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
       } else {
-        title.textContent = 'All Sessions';
+        title.textContent = 'All sessions';
       }
-      if (!filtered.length) { el.innerHTML = '<p style="text-align:center;color:var(--text-tertiary);font-size:13px;padding:var(--sp-5)">No sessions</p>'; return; }
-      el.innerHTML = filtered.map(function(s) {
-        var isOrg = s.organizer_id === currentUser.id;
-        var other = isOrg ? s.participant_name : s.organizer_name;
-        var statusCls = { pending: 'pending', accepted: 'accepted', declined: 'declined', cancelled: 'cancelled' };
+      if (!filtered.length) {
+        el.innerHTML = renderEmptyState({
+          icon: '🕊️',
+          title: selectedDate ? 'A quiet day' : 'No sessions yet',
+          text: selectedDate ? 'Nothing planned for this day. A little space is allowed.' : 'Plan your first swap and give a skill somewhere to land.',
+          action: '<button class="btn btn-primary btn-sm" type="button" onclick="openScheduleModal({ onCreated: loadSessions })">Plan a session</button>'
+        });
+        return;
+      }
+      el.innerHTML = filtered.map(function (s) { return renderSessionCard(s); }).join('');
+    }
 
-        var actions = '';
-        if (s.status === 'accepted') actions += '<button class="btn btn-primary btn-sm" onclick="joinCall(' + s.id + ')">&#128249; Join Call</button>';
-        if (s.status === 'pending' && !isOrg) {
-          actions += '<button class="btn btn-sm" style="background:var(--success);color:#fff" onclick="respondSession(' + s.id + ',\'accepted\')">Accept</button>';
-          actions += '<button class="btn btn-sm btn-danger" onclick="respondSession(' + s.id + ',\'declined\')">Decline</button>';
-        }
-        if (s.status !== 'cancelled' && s.status !== 'declined') actions += '<button class="btn btn-ghost btn-sm" onclick="cancelSession(' + s.id + ')">Cancel</button>';
+    function renderRail() {
+      var total = allSessions.length;
+      var confirmed = allSessions.filter(function (s) { return s.status === 'accepted'; }).length;
+      var teaching = allSessions.filter(function (s) { return s.status === 'accepted' && String(s.organizer_id) === String(currentUser.id); }).length;
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-confirmed').textContent = confirmed;
+      document.getElementById('stat-teaching').textContent = teaching;
 
-        return '<div class="session-card">' +
-          '<span class="session-status ' + (statusCls[s.status] || 'pending') + '">' + s.status + '</span>' +
-          '<div style="font-size:12px;color:var(--text-tertiary)">' + (isOrg ? 'Teaching ' + escapeHtml(other) : escapeHtml(other) + ' is teaching') + '</div>' +
-          '<div class="session-skill">' + escapeHtml(s.skill_tag) + '</div>' +
-          (s.description ? '<div style="font-size:12px;color:var(--text-tertiary);margin:var(--sp-1) 0">' + escapeHtml(s.description) + '</div>' : '') +
-          '<div class="session-meta">&#128336; ' + formatSessionDate(s.scheduled_at) + ' &middot; ' + s.duration + 'm</div>' +
-          '<div class="session-actions">' + actions + '</div>' +
-        '</div>';
-      }).join('');
+      var next = allSessions.filter(function (s) {
+        return s.status === 'accepted' && new Date(s.scheduled_at).getTime() >= Date.now() - 60000;
+      })[0];
+      var body = document.getElementById('next-session-body');
+      if (!next) {
+        body.innerHTML = '<div class="match-empty"><div class="match-empty-icon">🌿</div><p>No confirmed session just yet. When one is accepted, it will wait here.</p><button class="btn btn-ghost btn-sm" type="button" onclick="openScheduleModal({ onCreated: loadSessions })">Plan one</button></div>';
+        return;
+      }
+      var otherName = String(next.organizer_id) === String(currentUser.id) ? next.participant_name : next.organizer_name;
+      var otherAvatar = String(next.organizer_id) === String(currentUser.id) ? next.participant_avatar : next.organizer_avatar;
+      body.innerHTML = '<div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">' +
+          avatarHTML(otherName, otherAvatar, 'avatar-md') +
+          '<div><strong style="display:block;font-size:13px">' + escapeHtml(otherName) + '</strong>' +
+          '<small style="color:var(--muted);font-size:10.5px">' + escapeHtml(next.skill_tag) + '</small></div></div>' +
+        '<p class="hint-text" style="margin-bottom:11px">' + svgIcon('calendar') + ' ' + formatSessionDate(next.scheduled_at) + ' · ' + next.duration + ' min</p>' +
+        '<button class="btn btn-primary btn-sm btn-block" type="button" onclick="joinSession(\'' + escapeAttr(next.id) + '\')">' + svgIcon('video') + ' Join call</button>';
+    }
+
+    function joinSession(id) {
+      var session = allSessions.find(function (s) { return String(s.id) === String(id); });
+      if (!session) return;
+      var room = 'skillswap-session-' + session.id;
+      openWindow('call.html?room=' + encodeURIComponent(room));
     }
 
     function respondSession(id, status) {
-      API.updateSession(id, status, function(err) {
-        if (err) return;
+      API.updateSession(id, status, function (err) {
+        if (err) { showToast(err.error || 'Could not update the session.', 'error'); return; }
+        showToast(status === 'accepted' ? 'Session confirmed. See you there.' : 'Session declined with kindness.', status === 'accepted' ? 'success' : 'info');
         loadSessions();
-        showToast(status === 'accepted' ? 'Session accepted!' : 'Session declined', status === 'accepted' ? 'success' : 'info');
       });
     }
 
     function cancelSession(id) {
-      if (!confirm('Cancel this session?')) return;
-      API.deleteSession(id, function(err) {
-        if (err) return;
-        loadSessions();
-        showToast('Session cancelled', 'info');
-      });
-    }
-
-    function joinCall(id) {
-      var room = 'skillswap-session-' + id;
-      window.open('call.html?room=' + room, '_blank');
-    }
-
-    function showNewSession() {
-      var overlay = document.createElement('div');
-      overlay.className = 'modal-overlay open';
-      overlay.innerHTML =
-        '<div class="modal">' +
-          '<div class="modal-header"><h2>Schedule Session</h2><button class="modal-close" onclick="this.closest(\'.modal-overlay\').remove()">&times;</button></div>' +
-          '<form onsubmit="createSession(event)">' +
-            '<div class="form-group"><label>Participant (username)</label><input class="input" id="session-participant" placeholder="e.g. maria" required></div>' +
-            '<div class="form-group"><label>Skill</label><input class="input" id="session-skill" placeholder="e.g. Pasta Making" required></div>' +
-            '<div class="form-group"><label>Description (optional)</label><textarea class="textarea" id="session-desc" rows="2" placeholder="What you\'ll cover..."></textarea></div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)">' +
-              '<div class="form-group"><label>Date & Time</label><input class="input" id="session-date" type="datetime-local" required></div>' +
-              '<div class="form-group"><label>Duration (minutes)</label><input class="input" id="session-duration" type="number" value="60" min="15" max="480"></div>' +
-            '</div>' +
-            '<button type="submit" class="btn btn-primary" style="width:100%">Create Session</button>' +
-          '</form>' +
-        '</div>';
-      document.body.appendChild(overlay);
-    }
-
-    function createSession(e) {
-      e.preventDefault();
-      var participant = document.getElementById('session-participant').value.trim();
-      var skill_tag = document.getElementById('session-skill').value.trim();
-      var description = document.getElementById('session-desc').value.trim();
-      var scheduled_at = document.getElementById('session-date').value;
-      var duration = parseInt(document.getElementById('session-duration').value);
-      if (!participant || !skill_tag || !scheduled_at) { showToast('Fill in all required fields', 'error'); return; }
-      API.searchUsers(participant, function(err, users) {
-        if (err) { showToast('User not found', 'error'); return; }
-        var user = users.find(function(u) { return u.username.toLowerCase() === participant.toLowerCase(); });
-        if (!user) { showToast('User not found', 'error'); return; }
-        API.createSession(user.id, skill_tag, description, scheduled_at, duration, function(err, result) {
-          if (err) { showToast(err.error || 'Error creating session', 'error'); return; }
-          document.querySelector('.modal-overlay').remove();
-          showToast('Session created! Waiting for acceptance.', 'success');
-          loadSessions();
-        });
+      confirmAction({
+        title: 'Cancel this session?',
+        message: 'The other person will see it is cancelled. A short message explaining why is always kind.',
+        confirmLabel: 'Cancel session',
+        danger: true,
+        icon: '🕊️',
+        onConfirm: function () {
+          API.updateSession(id, 'cancelled', function (err) {
+            if (err) { showToast(err.error || 'Could not cancel the session.', 'error'); return; }
+            showToast('Session cancelled. You can always plan another.', 'info');
+            loadSessions();
+          });
+        }
       });
     }
   </script>
